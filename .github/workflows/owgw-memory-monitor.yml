@@ -1,0 +1,25 @@
+name: OWGW memory monitor checks
+
+on:
+  push:
+    branches:
+      - 'debug/owgw-memory-monitor-*'
+    paths:
+      - 'docker-compose/monitor_utho.py'
+      - 'tests/test_monitor_utho.py'
+      - '.github/workflows/owgw-memory-monitor.yml'
+  pull_request:
+    paths:
+      - 'docker-compose/monitor_utho.py'
+      - 'tests/test_monitor_utho.py'
+      - '.github/workflows/owgw-memory-monitor.yml'
+
+jobs:
+  python-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test OWGW monitor with Python standard library
+        run: |
+          python3 -m py_compile docker-compose/monitor_utho.py
+          python3 -m unittest discover -s tests -p 'test_monitor_utho.py' -v

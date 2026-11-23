@@ -194,11 +194,16 @@ def inspect_container(name):
     state = info.get("State") or {}
     networks = (info.get("NetworkSettings") or {}).get("Networks") or {}
     ips = [v.get("IPAddress", "") for v in networks.values() if isinstance(v, dict)]
+    health = state.get("Health") or {}
     return {
         "pid": int(state.get("Pid", 0) or 0),
         "status": str(state.get("Status", "unknown")),
         "started_at": str(state.get("StartedAt", "")),
+        "finished_at": str(state.get("FinishedAt", "")),
         "restart_count": int(info.get("RestartCount", 0) or 0),
+        "exit_code": state.get("ExitCode"),
+        "oom_killed": bool(state.get("OOMKilled", False)),
+        "health": health.get("Status") if isinstance(health, dict) else None,
         "container_ip": next((ip for ip in ips if ip), ""),
     }
 
@@ -292,12 +297,22 @@ def extract_memory_diagnostics(snapshot):
     memory = snapshot.get("memoryDiagnostics")
     if not isinstance(memory, dict):
         return {}
-    connections = memory.get("connections") or {}
-    logging = memory.get("logging") or {}
-    queues = memory.get("queues") or {}
-    kafka = queues.get("kafka") or {}
-    broker = memory.get("kafka") or {}
-    heap = memory.get("glibcMallinfo2") or {}
+    def object_field(obj, key):
+        value = obj.get(key) if isinstance(obj, dict) else None
+        return value if isinstance(value, dict) else {}
+
+    connections = object_field(memory, "connections")
+    logging = object_field(memory, "logging")
+    queues = object_field(memory, "queues")
+    kafka = object_field(queues, "kafka")
+    broker = object_field(memory, "kafka")
+    heap = object_field(memory, "glibcMallinfo2")
+    application = object_field(memory, "applicationOwnership")
+    ap_server = object_field(application, "apServer")
+    telemetry = object_field(application, "telemetry")
+    radius = object_field(application, "radius")
+    ui = object_field(application, "ui")
+    smaps = object_field(memory, "smapsRollup")
 
     def number(obj, key):
         value = obj.get(key) if isinstance(obj, dict) else None
@@ -317,11 +332,48 @@ def extract_memory_diagnostics(snapshot):
         "kafka_queue_accounted_bytes": number(kafka, "retainedAccountedBytes"),
         "kafka_native_outq_sample": number(broker, "nativeOutqSample"),
         "glibc_allocated_est_bytes": number(heap, "estimatedAllocatedViaGlibcBytes"),
+        "glibc_arena_used_bytes": number(heap, "arenaUsedBytes"),
+        "glibc_arena_free_bytes": number(heap, "arenaFreeBytes"),
+        "glibc_mmap_bytes": number(heap, "mmapBytes"),
+        "ap_server_pending_sessions": number(ap_server, "pendingSessions"),
+        "ap_server_registered_devices": number(ap_server, "registeredDevices"),
+        "ap_cleanup_queued": number(ap_server, "queuedCleanup"),
+        "ap_cleanup_scheduled": number(ap_server, "scheduledCleanup"),
+        "telemetry_endpoint_serials": number(telemetry, "endpointSerials"),
+        "telemetry_endpoint_associations": number(telemetry, "endpointAssociations"),
+        "telemetry_client_entries": number(telemetry, "clientEntries"),
+        "telemetry_connected_clients": number(telemetry, "connectedClients"),
+        "telemetry_unused_reservations": number(telemetry, "unusedReservations"),
+        "outstanding_commands": number(application, "outstandingCommands"),
+        "radius_device_entries": number(radius, "devices"),
+        "radius_sessions": number(radius, "sessions"),
+        "ui_client_entries": number(ui, "clientEntries"),
+        "ui_pending_removal": number(ui, "pendingRemoval"),
+        "smaps_rss_bytes": number(smaps, "rssBytes"),
+        "smaps_pss_bytes": number(smaps, "pssBytes"),
+        "smaps_anonymous_bytes": number(smaps, "anonymousBytes"),
+        "smaps_private_dirty_bytes": number(smaps, "privateDirtyBytes"),
+        "smaps_private_clean_bytes": number(smaps, "privateCleanBytes"),
+        "smaps_shared_clean_bytes": number(smaps, "sharedCleanBytes"),
+        "logging_queue_full_dropped_total": number(logging, "queueFullDroppedTotal"),
+        "logging_pending_admission_slots": number(logging, "pendingAdmissionSlots"),
+        "telemetry_queue_pending": number(object_field(queues, "telemetry"), "retainedNotifications"),
+        "telemetry_queue_accounted_bytes": number(object_field(queues, "telemetry"), "retainedAccountedBytes"),
     }
     for key, field in (
         ("logging_pending_accounted_mib", "logging_pending_accounted_bytes"),
         ("kafka_queue_accounted_mib", "kafka_queue_accounted_bytes"),
+        ("telemetry_queue_accounted_mib", "telemetry_queue_accounted_bytes"),
         ("glibc_allocated_est_mib", "glibc_allocated_est_bytes"),
+        ("glibc_arena_used_mib", "glibc_arena_used_bytes"),
+        ("glibc_arena_free_mib", "glibc_arena_free_bytes"),
+        ("glibc_mmap_mib", "glibc_mmap_bytes"),
+        ("smaps_rss_mib", "smaps_rss_bytes"),
+        ("smaps_pss_mib", "smaps_pss_bytes"),
+        ("smaps_anonymous_mib", "smaps_anonymous_bytes"),
+        ("smaps_private_dirty_mib", "smaps_private_dirty_bytes"),
+        ("smaps_private_clean_mib", "smaps_private_clean_bytes"),
+        ("smaps_shared_clean_mib", "smaps_shared_clean_bytes"),
     ):
         if result[field] is not None:
             result[key] = round(result[field] / MIB, 2)
@@ -363,6 +415,29 @@ def output_fields():
         "kafka_queue_pending", "kafka_queue_accounted_bytes",
         "kafka_queue_accounted_mib", "kafka_native_outq_sample",
         "glibc_allocated_est_bytes", "glibc_allocated_est_mib",
+        "glibc_arena_used_bytes", "glibc_arena_used_mib",
+        "glibc_arena_free_bytes", "glibc_arena_free_mib",
+        "glibc_mmap_bytes", "glibc_mmap_mib",
+        "ap_server_pending_sessions", "ap_server_registered_devices",
+        "ap_cleanup_queued", "ap_cleanup_scheduled",
+        "telemetry_endpoint_serials", "telemetry_endpoint_associations",
+        "telemetry_client_entries", "telemetry_connected_clients",
+        "telemetry_unused_reservations", "outstanding_commands",
+        "radius_device_entries", "radius_sessions",
+        "ui_client_entries", "ui_pending_removal",
+        "smaps_rss_bytes", "smaps_rss_mib",
+        "smaps_pss_bytes", "smaps_pss_mib",
+        "smaps_anonymous_bytes", "smaps_anonymous_mib",
+        "smaps_private_dirty_bytes", "smaps_private_dirty_mib",
+        "smaps_private_clean_bytes", "smaps_private_clean_mib",
+        "smaps_shared_clean_bytes", "smaps_shared_clean_mib",
+        "logging_queue_full_dropped_total", "logging_pending_admission_slots",
+        "telemetry_queue_pending", "telemetry_queue_accounted_bytes",
+        "telemetry_queue_accounted_mib",
+        "simulator_container", "simulator_status", "simulator_pid",
+        "simulator_restart_count", "simulator_started_at", "simulator_finished_at",
+        "simulator_exit_code", "simulator_oom_killed", "simulator_health",
+        "simulator_inspect_age_s",
         "diagnostics_status", "diagnostics_latency_ms", "diagnostics_bytes"
     ]
 
@@ -370,6 +445,10 @@ def output_fields():
 def parser():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--container", default="openwifi_owgw_1")
+    ap.add_argument("--simulator-container", default="",
+                    help="Optional OWLS Docker container name/ID; tracks Docker lifecycle, not job completion")
+    ap.add_argument("--simulator-inspect-every", type=float, default=30,
+                    help="Seconds between optional simulator Docker inspections (default 30)")
     ap.add_argument("--devices", type=int, default=None,
                     help="Optional target label only; does not start or count APs")
     ap.add_argument("--minutes", type=float, default=45,
@@ -411,6 +490,8 @@ def main():
     args = parser().parse_args()
     if args.interval < 5 or args.minutes < 0:
         sys.exit("Use --interval >= 5 and --minutes >= 0")
+    if args.simulator_inspect_every < 5:
+        sys.exit("Use --simulator-inspect-every >= 5")
     if args.diag_insecure and args.diag_ca:
         sys.exit("Specify either --diag-ca or --diag-insecure, not both")
     if bool(args.internal_name) != bool(args.internal_key_file):
@@ -441,8 +522,13 @@ def main():
           ("Bearer token (insufficient for internal-only diagnostics)" if token
            else "none"), flush=True)
     print("Warning thresholds only ALERT; this monitor never stops OWLS/OWGW.", flush=True)
+    if args.simulator_container:
+        print("Simulator Docker state:", args.simulator_container,
+              "(container running != simulation job running)", flush=True)
 
     state = {}
+    simulator_state = {}
+    last_simulator_inspect = -1e30
     last_inspect = -1e30
     last_fd = -1e30
     last_tcp = -1e30
@@ -475,6 +561,50 @@ def main():
                     state = inspect_container(args.container)
                 except (RuntimeError, ValueError, KeyError) as exc:
                     errors.append("inspect: {}".format(exc))
+            if args.simulator_container and (
+                    tick - last_simulator_inspect >= args.simulator_inspect_every
+                    or not simulator_state):
+                last_simulator_inspect = tick
+                try:
+                    new_simulator_state = inspect_container(args.simulator_container)
+                    if simulator_state:
+                        if (simulator_state.get("status") == "running"
+                                and new_simulator_state.get("status") != "running"):
+                            print("WARNING: simulator Docker container left running state:"
+                                  " {} -> {} (exit code {}, OOM killed {})".format(
+                                      simulator_state.get("status"), new_simulator_state.get("status"),
+                                      new_simulator_state.get("exit_code"),
+                                      new_simulator_state.get("oom_killed")),
+                                  file=sys.stderr, flush=True)
+                        if (new_simulator_state.get("restart_count", 0)
+                                > simulator_state.get("restart_count", 0)):
+                            print("WARNING: simulator Docker container restarted:"
+                                  " restart_count={} (previous {})".format(
+                                      new_simulator_state.get("restart_count"),
+                                      simulator_state.get("restart_count")),
+                                  file=sys.stderr, flush=True)
+                        if (new_simulator_state.get("oom_killed")
+                                and not simulator_state.get("oom_killed")):
+                            print("WARNING: simulator Docker container reports OOMKilled",
+                                  file=sys.stderr, flush=True)
+                    simulator_state = new_simulator_state
+                except (RuntimeError, ValueError, KeyError) as exc:
+                    errors.append("simulator_inspect: {}".format(type(exc).__name__))
+            if args.simulator_container:
+                row.update({
+                    "simulator_container": args.simulator_container,
+                    "simulator_status": simulator_state.get("status"),
+                    "simulator_pid": simulator_state.get("pid"),
+                    "simulator_restart_count": simulator_state.get("restart_count"),
+                    "simulator_started_at": simulator_state.get("started_at"),
+                    "simulator_finished_at": simulator_state.get("finished_at"),
+                    "simulator_exit_code": simulator_state.get("exit_code"),
+                    "simulator_oom_killed": simulator_state.get("oom_killed"),
+                    "simulator_health": simulator_state.get("health"),
+                    "simulator_inspect_age_s": (
+                        round(tick - last_simulator_inspect, 1)
+                        if simulator_state else None),
+                })
             pid = state.get("pid", 0)
             row.update({
                 "container_status": state.get("status", "unknown"),
@@ -571,14 +701,24 @@ def main():
                 return ("-" if x is None else str(x) + suffix)
             print("{} host={} avail={}GiB OWGW_RSS={}MiB anon={}MiB "
                   "cpu={}% fd={} APs={} AP_source={} tcp_estab={} "
-                  "log_pending={} log_mib={} log_done={} kafka_pending={} diag={}".format(
+                  "ap_maps={}/{} tel_unused={} cmd={} radius={} "
+                  "smaps_dirty={}MiB glibc_free={}MiB "
+                  "log_pending={} log_dropped={} kafka_pending={} sim={} diag={}".format(
                       row["utc"], fmt(host_ram, "%"), fmt(available),
                       fmt(rss), fmt(anon), fmt(cpu), fmt(fds),
                       fmt(row.get("ap_count")), row["ap_count_source"], fmt(estab),
+                      fmt(row.get("ap_server_pending_sessions")),
+                      fmt(row.get("ap_server_registered_devices")),
+                      fmt(row.get("telemetry_unused_reservations")),
+                      fmt(row.get("outstanding_commands")),
+                      fmt(row.get("radius_sessions")),
+                      fmt(row.get("smaps_private_dirty_mib")),
+                      fmt(row.get("glibc_arena_free_mib")),
                       fmt(row.get("logging_pending_approx")),
-                      fmt(row.get("logging_pending_accounted_mib")),
-                      fmt(row.get("logging_completed_total")),
-                      fmt(row.get("kafka_queue_pending")), diag_status),
+                      fmt(row.get("logging_queue_full_dropped_total")),
+                      fmt(row.get("kafka_queue_pending")),
+                      (fmt(row.get("simulator_status")) if args.simulator_container
+                       else "not-monitored"), diag_status),
                   flush=True)
             if (tick - last_warn >= 60 and (
                     (rss is not None and rss >= args.warn_rss_gib * 1024) or
