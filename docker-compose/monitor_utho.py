@@ -393,6 +393,22 @@ def select_ap_count(row):
     return None, "unavailable"
 
 
+
+def monitor_status_events(previous_source, source, previous_diag, diag):
+    """Report changes or failures only; all statuses stay in the CSV/JSONL."""
+    events = []
+    if previous_source is not None and previous_source != source:
+        events.append("INFO: AP count source changed: {} -> {}".format(
+            previous_source, source))
+    if diag != previous_diag:
+        if diag not in ("ok", "disabled"):
+            events.append("WARNING: diagnostics status: {}".format(diag))
+        elif previous_diag not in (None, "ok", "disabled"):
+            events.append("INFO: diagnostics recovered: {} -> {}".format(
+                previous_diag, diag))
+    return events
+
+
 def output_fields():
     return [
         "utc", "sample", "target_devices", "container_status", "container_pid",
@@ -514,8 +530,9 @@ def main():
     print("Writing:", csv_path, "and", json_pathname, flush=True)
     print("--devices is a target label, not a simulation command.", flush=True)
     if not args.ap_field:
-        print("APs=best available count: OWGW connection estimate when diagnostics works, "
-              "otherwise established AP TCP sockets. AP_source shows which.", flush=True)
+        print("APs=best available count: OWGW diagnostic estimate or TCP fallback; "
+              "source changes are announced and every source is saved in CSV/JSONL.",
+              flush=True)
     print("Diagnostics:", "enabled" if args.diag_path or args.diag_url else
           "disabled (specify --diag-path with the exact internal route)", flush=True)
     print("Authentication:", "internal service credentials" if internal_key else
@@ -538,6 +555,8 @@ def main():
     fds = None
     estab = None
     pid_previous = None
+    previous_ap_source = None
+    previous_diag_status = None
     clock_ticks = os.sysconf("SC_CLK_TCK")
     started = time.monotonic()
     next_sample = started
@@ -691,6 +710,12 @@ def main():
             if errors:
                 record["collection_errors"] = errors
             json_file.write(json.dumps(record, separators=(",", ":")) + "\n")
+            for event in monitor_status_events(
+                    previous_ap_source, row["ap_count_source"],
+                    previous_diag_status, diag_status):
+                print(event, flush=True)
+            previous_ap_source = row["ap_count_source"]
+            previous_diag_status = diag_status
 
             host_ram = row.get("host_ram_pct")
             anon = row.get("rss_anon_mib")
@@ -699,15 +724,13 @@ def main():
             available = row.get("host_available_gib")
             def fmt(x, suffix=""):
                 return ("-" if x is None else str(x) + suffix)
-            print("{} host={} avail={}GiB OWGW_RSS={}MiB anon={}MiB "
-                  "cpu={}% fd={} APs={} AP_source={} tcp_estab={} "
-                  "ap_maps={}/{} tel_unused={} cmd={} radius={} "
-                  "smaps_dirty={}MiB glibc_free={}MiB "
-                  "log_pending={} log_dropped={} kafka_pending={} sim={} diag={}".format(
-                      row["utc"], fmt(host_ram, "%"), fmt(available),
-                      fmt(rss), fmt(anon), fmt(cpu), fmt(fds),
-                      fmt(row.get("ap_count")), row["ap_count_source"], fmt(estab),
-                      fmt(row.get("ap_server_pending_sessions")),
+            print("{} RSS={}MiB anon={}MiB host={} avail={}GiB "
+                  "cpu={}% APs={} tcp={} ap_maps={}/{} tel_unused={} "
+                  "cmd={} radius={} dirty={}MiB free={}MiB "
+                  "log_pending={} dropped={} kafka_pending={}".format(
+                      row["utc"], fmt(rss), fmt(anon), fmt(host_ram, "%"),
+                      fmt(available), fmt(cpu), fmt(row.get("ap_count")),
+                      fmt(estab), fmt(row.get("ap_server_pending_sessions")),
                       fmt(row.get("ap_server_registered_devices")),
                       fmt(row.get("telemetry_unused_reservations")),
                       fmt(row.get("outstanding_commands")),
@@ -716,9 +739,7 @@ def main():
                       fmt(row.get("glibc_arena_free_mib")),
                       fmt(row.get("logging_pending_approx")),
                       fmt(row.get("logging_queue_full_dropped_total")),
-                      fmt(row.get("kafka_queue_pending")),
-                      (fmt(row.get("simulator_status")) if args.simulator_container
-                       else "not-monitored"), diag_status),
+                      fmt(row.get("kafka_queue_pending"))),
                   flush=True)
             if (tick - last_warn >= 60 and (
                     (rss is not None and rss >= args.warn_rss_gib * 1024) or

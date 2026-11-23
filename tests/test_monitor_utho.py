@@ -76,6 +76,27 @@ class MonitorDiagnosticsTests(unittest.TestCase):
         self.assertEqual(result["restart_count"], 2)
         self.assertEqual(result["finished_at"], "end")
 
+    def test_terminal_status_messages_change_only(self):
+        events = monitor.monitor_status_events(None, "owgw_diagnostics_approx", None, "ok")
+        self.assertEqual(events, [])
+        events = monitor.monitor_status_events(
+            "owgw_diagnostics_approx", "owgw_diagnostics_approx", "ok", "ok")
+        self.assertEqual(events, [])
+        events = monitor.monitor_status_events(
+            "owgw_diagnostics_approx", "tcp_established_approx", "ok", "HTTP_503")
+        self.assertEqual(len(events), 2)
+        self.assertIn("AP count source changed", events[0])
+        self.assertIn("HTTP_503", events[1])
+        events = monitor.monitor_status_events(
+            "tcp_established_approx", "owgw_diagnostics_approx", "HTTP_503", "ok")
+        self.assertEqual(len(events), 2)
+        self.assertIn("recovered", events[1])
+        self.assertEqual(monitor.monitor_status_events(
+            None, "tcp_established_approx", None, "disabled"), [])
+        self.assertEqual(monitor.monitor_status_events(
+            None, "tcp_established_approx", None, "HTTP_401"),
+            ["WARNING: diagnostics status: HTTP_401"])
+
     def test_read_only_monitor_cli(self):
         options = monitor.parser().parse_args(["--simulator-container", "owls_container",
                                                 "--simulator-inspect-every", "30"])

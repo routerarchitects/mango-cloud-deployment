@@ -28,3 +28,12 @@ local Docker networks where `--diag-insecure` is intentionally chosen.
 
 A running Python monitor loads its code once: install the updated file after
 the current run ends. The previous JSONL already contains raw diagnostic data.
+
+## Concise terminal output
+
+The periodic status line includes memory and activity counters but omits
+repetitive `AP_source`, `sim=not-monitored`, and `diag=ok` labels.
+AP count provenance, diagnostic state and optional simulator Docker state remain
+in CSV/JSONL on every sample. Terminal notices appear only when the AP count
+source changes, diagnostics fail or recover, or the inspected simulator Docker
+container exits, restarts or reports an OOM event.
