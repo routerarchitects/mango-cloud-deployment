@@ -97,6 +97,14 @@ class MonitorDiagnosticsTests(unittest.TestCase):
             None, "tcp_established_approx", None, "HTTP_401"),
             ["WARNING: diagnostics status: HTTP_401"])
 
+    def test_fd_is_visible_in_periodic_console_line(self):
+        # The console should expose file descriptor growth during 50K AP loads.
+        import inspect
+        source = inspect.getsource(monitor.main)
+        self.assertIn('"cpu={}% fd={} APs={}', source)
+        self.assertIn('fmt(available), fmt(cpu), fmt(fds),', source)
+        self.assertIn('"fds"', monitor.output_fields())
+
     def test_read_only_monitor_cli(self):
         options = monitor.parser().parse_args(["--simulator-container", "owls_container",
                                                 "--simulator-inspect-every", "30"])

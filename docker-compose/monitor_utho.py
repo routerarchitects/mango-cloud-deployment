@@ -725,11 +725,11 @@ def main():
             def fmt(x, suffix=""):
                 return ("-" if x is None else str(x) + suffix)
             print("{} RSS={}MiB anon={}MiB host={} avail={}GiB "
-                  "cpu={}% APs={} tcp={} ap_maps={}/{} tel_unused={} "
+                  "cpu={}% fd={} APs={} tcp={} ap_maps={}/{} tel_unused={} "
                   "cmd={} radius={} dirty={}MiB free={}MiB "
                   "log_pending={} dropped={} kafka_pending={}".format(
                       row["utc"], fmt(rss), fmt(anon), fmt(host_ram, "%"),
-                      fmt(available), fmt(cpu), fmt(row.get("ap_count")),
+                      fmt(available), fmt(cpu), fmt(fds), fmt(row.get("ap_count")),
                       fmt(estab), fmt(row.get("ap_server_pending_sessions")),
                       fmt(row.get("ap_server_registered_devices")),
                       fmt(row.get("telemetry_unused_reservations")),

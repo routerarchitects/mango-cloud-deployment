@@ -37,3 +37,6 @@ AP count provenance, diagnostic state and optional simulator Docker state remain
 in CSV/JSONL on every sample. Terminal notices appear only when the AP count
 source changes, diagnostics fail or recover, or the inspected simulator Docker
 container exits, restarts or reports an OOM event.
+
+Open file descriptors (`fd`) remain visible in every periodic terminal line; this
+is important for detecting socket/FD retention during high-connection tests.
