@@ -24,6 +24,36 @@ Please note that the OWProv-UI is exposed on port `8080(HTTP)/8443(HTTPS)` by de
 ### owsec templates and wwwassets
 On the startup of owsec directories for wwwassets and mailer templates are created from the base files included in Docker image. After the initial startup you may edit those files as you wish in the [owsec-data/persist](./owsec-data/persist) directory.
 
+## Kafka connection topic cutover
+
+On a fresh deployment, `init-kafka` creates `connection` with three partitions and the other topics with one partition each. Existing topics retain their partition counts when `init-kafka` runs.
+
+For an existing deployment, schedule a maintenance window and use the same Compose project and files as the running stack.
+
+1. Pause new device connections and drain existing sessions while the old gateways are still running. Let the gateways publish their final queued events, then stop every old gateway with `docker compose stop owgw` in each gateway deployment. Keep the `connection` consumers running.
+2. Wait for each `connection` consumer group to commit through the final partition-0 log end. For each group that processes `connection`, check that `CURRENT-OFFSET` equals `LOG-END-OFFSET` and `LAG` is zero on that partition.
+
+   ```sh
+   docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-consumer-groups.sh \
+     --bootstrap-server kafka:9092 --describe --group "$GROUP"
+   ```
+
+3. Inspect the topic and expand it to three partitions if it has fewer. Keep any higher partition count already configured. Verify that each partition has a leader.
+
+   ```sh
+   docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh \
+     --bootstrap-server kafka:9092 --describe --topic connection
+   docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh \
+     --bootstrap-server kafka:9092 --alter --topic connection --partitions 3
+   docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh \
+     --bootstrap-server kafka:9092 --describe --topic connection
+   ```
+
+4. Wait for each `connection` consumer group to receive assignments for the expanded topic. Check with `kafka-consumer-groups.sh --describe --group "$GROUP" --members --verbose`. Groups that start at the latest offset must initialize their positions on the empty partitions before publishing resumes. Set `OWGW_TAG` to the keyed gateway release, start the gateways with `docker compose up -d --no-deps owgw`, and resume device ingress.
+5. Exercise connect, WebSocket ping, and disconnect for several test devices. Inspect the new `connection` records and check that each serial's events share one partition, with increasing offsets, and that the sample uses multiple partitions.
+
+For a rollback to the old producer, pause ingress, stop the keyed producers after their final queued events are published, and drain all `connection` partitions before restarting the old gateways. Keep the provisioned partition count. Apply the same drain if you later increase the partition count, since the key-to-partition mapping can change. [Apache Kafka topic operations](https://kafka.apache.org/39/operations/basic-kafka-operations/)
+
 ## PostgreSQL
 PostgreSQL is used by default for the database for all components.
 The following variables may be set in the env files. It is highly recommended that you change the DB passwords to some random string. The defaults are shown here.
