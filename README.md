@@ -83,6 +83,8 @@ Each component can be cloned and built independently, or the complete platform c
 
 ## Deployment
 
+See the [Mango Cloud v1.0.1 release notes](release-notes/v1.0.1.md) for service versions, changes and upgrade instructions. Docker Compose reads the image tags from `docker-compose/.env`.
+
 This repository provides the Docker Compose configuration required to deploy the Mango Cloud stack.
 
 It includes support for:
@@ -103,293 +105,205 @@ For production deployments, review all certificate, credential, networking, and 
 * **GitHub Organization:** https://github.com/routerarchitects
 
 ---
-## Local Setup
 
-### Clone repo
-```
-mkdir openwifi-sdk
-cd openwifi-sdk
-git clone https://github.com/routerarchitects/mango-cloud-deployment.git
-cd mango-cloud-deployment/docker-compose/
-git checkout release/v1.0.0
-```
+## Prerequisites
 
-### Install Docker and Docker Compose
-```
-sudo apt install docker.io docker-compose -y
-sudo usermod -aG docker $USER
-newgrp docker
-sudo chown -R $USER:$USER .
+For an existing installation, see [upgrade and rollback](release-notes/v1.0.1.md#upgrade-an-existing-deployment) before changing files. These instructions assume a fresh Ubuntu server, Bash, a regular deployment account with sudo access and the Docker Compose plugin. For a remote installation, start with at least 8 GB of RAM.
+
+Run the commands on the machine hosting the containers. For example, connect to a remote server using your actual account, key and address:
+
+```bash
+ssh -i ~/.ssh/cloud.pem deployer@cloud.example.com
 ```
 
-### Set up image configuration in owfms.env
-These settings are used by owgw-ui and owprov-ui to display the device group and device type, and they are also required for firmware upgrades.
+Install Git and OpenSSL. Follow the [Docker Engine instructions for Ubuntu](https://docs.docker.com/engine/install/ubuntu/) to install Docker Engine and the Compose plugin. Use a trusted deployment account because Docker group membership grants root-level access.
 
-Update the firmware bucket settings in owfms.env. This bucket should contain all firmware images and the metadata file required for device upgrades. After completing the setup, verify that the device type and device group are displayed correctly in both owgw-ui and owprov-ui.
+```bash
+sudo apt update
+sudo apt install -y git openssl
+sudo usermod -aG docker "$(id -un)"
 ```
+
+Log out and back in to apply the group change. Verify that both commands work without sudo.
+
+```bash
+docker info >/dev/null
+docker compose version
+```
+
+## Clone the release
+
+Choose any directory owned by your deployment account. Run the remaining commands from the repository's `docker-compose` directory. If you reconnect, return to that directory and set the hostname again for remote setup.
+
+```bash
+mkdir -p "$HOME/openwifi-sdk"
+cd "$HOME/openwifi-sdk"
+git clone --branch release-mango/v1.0.1 https://github.com/routerarchitects/mango-cloud-deployment.git
+cd mango-cloud-deployment/docker-compose
+pwd -P
+```
+
+## Common configuration
+
+Keep credentials, private keys and backups out of Git. Review the default database and service credentials before exposing the deployment. If a package requires authentication, sign in to GHCR using the deployment account.
+
+### Firmware storage
+
+In `owfms.env`, uncomment and set the bucket details. Store the firmware images and metadata in this bucket. Verify that device groups and types appear in both web interfaces.
+
+```dotenv
 S3_BUCKETNAME=<firmware-bucket-name>
 S3_REGION=<aws-region>
 S3_SECRET=<s3-secret-key>
 S3_KEY=<s3-access-key>
 S3_BUCKET_URI=s3.<aws-region>.amazonaws.com/<firmware-bucket-name>
-FIRMWAREDB_MAXAGE=365  # Firmware image expiry time in days. Default value is 90.
+FIRMWAREDB_MAXAGE=365
 ```
 
-### Set up email verification in owsec.env
+### Subscriber verification email
 
+To enable verification emails, uncomment and configure these settings in `owsec.env`. This example uses a [Google app password](https://myaccount.google.com/apppasswords).
 
-The Security service (owsec) uses an email account to send subscriber verification emails. To enable this feature, configure the email settings in owsec.env.
-
-If you are using Gmail, create an App Password for the email account that will be used to send verification emails. You can generate it from:
-
-[Google App Passwords](https://myaccount.google.com/apppasswords)
-
-After generating the App Password, update the following values in owsec.env:
-
-```
+```dotenv
 MAILER_ENABLED=true
 MAILER_HOSTNAME=smtp.gmail.com
-MAILER_USERNAME=<Email used to create the app-password>
+MAILER_USERNAME=sender@example.com
 MAILER_PASSWORD=<app-password>
-MAILER_SENDER=Sender Name <sender email>
+MAILER_SENDER=Mango Cloud <sender@example.com>
 MAILER_PORT=587
 MAILER_TEMPLATES=$OWSEC_ROOT/templates
 ```
-### Update certificates
-Certificates are required for secure communication between devices and the controller (owgw). A common CA/Issuer must be used to generate both the controller (server) certificates and the device certificates.
 
-Use the guide available in [mango_cloud_cert_generation](https://github.com/routerarchitects/mango_cloud_cert_generation)
- to generate and transfer the required certificates.
+### Device certificates
 
-After generating the certificates, update the following files in the certs/ directory with the newly generated certificates:
-```
-clientcas.pem
-issuer.pem
-root.pem
-websocket-cert.pem
-websocket-key.pem
-```
+Follow the [certificate generation guide](https://github.com/routerarchitects/mango_cloud_cert_generation) for both local and remote installations. The device and controller must trust the appropriate issuing authority. Install these files in `certs/`:
 
-### Start OpenWiFi Docker Stack (Local)
-```
-docker-compose down --remove-orphans
-docker-compose up -d
-```
+- `clientcas.pem`, `issuer.pem` and `root.pem`
+- `websocket-cert.pem` and `websocket-key.pem`
 
-### Add local hostname mapping
-The local UI URLs use `openwifi.wlan.local`, so add it to `/etc/hosts` on your machine:
-```
-echo "127.0.0.1 openwifi.wlan.local" | sudo tee -a /etc/hosts
+Keep the internal REST certificates in place. Choose **one** of the following setup paths.
+
+## Local setup
+
+On the computer running the browser, map `openwifi.wlan.local` to the Docker host. Use loopback only if both run on the same machine. Check any existing entry before changing it.
+
+```bash
+grep -Eq '^[[:space:]]*[^#[:space:]]+[[:space:]]+([^#]*[[:space:]])?openwifi\.wlan\.local([[:space:]]|$)' /etc/hosts ||
+  echo '127.0.0.1 openwifi.wlan.local' | sudo tee -a /etc/hosts
+getent hosts openwifi.wlan.local
 ```
 
-### Access Web UI 
-```
-Controller:
-URL: https://openwifi.wlan.local
+Use the trusted local CA for HTTPS. Continue to [start and verify](#start-and-verify).
 
-Provisioning:
-URL: https://openwifi.wlan.local:8443
+## Remote setup
 
-Credentials:
-Username: tip@ucentral.com
-Password: openwifi
-```
+### DNS and network access
 
----
-## Remote Setup
-- Create an EC2 Instance
-- Choose an instance with at least 8 GB RAM
-- Use Ubuntu 22.04.3 LTS or later
-- Before starting the remote setup, first complete the local setup steps: clone the repository, install Docker, and configure owfms.env and owsec.env.
+Point the public hostname's A record to the server. If an AAAA record exists, ensure IPv6 reaches the same deployment. Replace both example values before continuing.
 
-### Update security group
-In the Security Group, allow these inbound ports:
-
-```
-TCP: 22, 80, 443, 5000, 5912, 5913, 8443, 15002, 16001, 16002, 16003, 16004, 16005, 16006, 16007, 16009
+```bash
+PUBLIC_HOSTNAME=cloud.example.com
+EMAIL=admin@example.com
+getent ahosts "$PUBLIC_HOSTNAME"
+sudo apt install -y certbot
 ```
 
+Review the host firewall and cloud security group. Allow only traffic needed for your deployment. Published Docker ports may also be reachable directly.
 
-### Initial Setup
-SSH into your instance:
-```
-ssh -i <your-key.pem> ubuntu@<EC2-PUBLIC-IP>
-```
+| Purpose | Ports | Intended sources |
+| --- | --- | --- |
+| SSH | TCP 22 | Administrators |
+| Certbot standalone HTTP validation | TCP 80 | Public during issuance and renewal. Keep the port free for Certbot. |
+| Controller and provisioning UIs | TCP 443, 8443 | Authorized users |
+| Device connections | TCP 15002 | Managed devices |
+| Service APIs and uploads | TCP 16001–16007, 16009 | Required clients and devices only |
+| Optional remote terminal | TCP 5912, 5913 | Authorized operators and devices |
+| Optional RADIUS | UDP 1812, 1813, 3799 | Trusted RADIUS peers only |
 
+### Configure the public hostname
 
-Update packages and install tools:
-```
-sudo apt update
-sudo apt install net-tools certbot -y
-```
+Back up the deployment configuration outside the checkout first. Run this once on a fresh deployment. The helper configures the six public REST services. The hostname replacement leaves internal service names intact.
 
-Choose the public domain name that will be used to access Mango Cloud. Enter only the hostname, without `https://`.
-Run:
-```
-PUBLIC_HOSTNAME=<your-public-domain eg. mangocloud.com>  
-echo "$PUBLIC_HOSTNAME"
-```
-
-Run
-```
-bash ./update_openwifi_public_certs.sh
+```bash
+bash ./update_openwifi_public_certs.sh &&
+  sed -i "s|openwifi\.wlan\.local|$PUBLIC_HOSTNAME|g" ./*.env
 ```
 
-Update Hostname References:
+In `docker-compose.yml`, replace the two Nginx certificate mounts in **both** `owgw-ui` and `owprov-ui` with the following lines. Preserve the other mounts and indentation.
 
-Replace all instances of openwifi.wlan.local with your domain:
-```
-sudo find . -type f -name "*.env" -exec sed -i.bak "s|openwifi\.wlan\.local|$PUBLIC_HOSTNAME|g" {} +
-```
-
-Run certbot command:
-```
-sudo certbot certonly --standalone \
-  --key-type rsa \
-  --cert-name $PUBLIC_HOSTNAME \
-  -d $PUBLIC_HOSTNAME \
-  -m your-email@example.com \
-  --agree-tos --non-interactive --force-renewal
-```
-Certs will be created in:
-```
-/etc/letsencrypt/live/<PUBLIC_HOSTNAME>/
-```
-If the Let’s Encrypt certificate is generated successfully, run the following commands:
-
-```
-cd /home/ubuntu/openwifi-sdk/mango-cloud-deployment/docker-compose
-
-sudo cp /etc/letsencrypt/live/$PUBLIC_HOSTNAME/privkey.pem   certs/restapi-public-key.pem
-
-sudo cp /etc/letsencrypt/live/$PUBLIC_HOSTNAME/fullchain.pem certs/restapi-public-cert.pem
-
-sudo cp /etc/letsencrypt/live/$PUBLIC_HOSTNAME/chain.pem     certs/restapi-public-ca.pem
-
-sudo chown ubuntu:ubuntu certs/restapi-public-*.pem
-sudo chmod 664 certs/restapi-public-*.pem
-ls -l certs/
+```yaml
+      - "./certs/restapi-public-cert.pem:/etc/nginx/restapi-cert.pem:ro"
+      - "./certs/restapi-public-key.pem:/etc/nginx/restapi-key.pem:ro"
 ```
 
-### Update docker-compose.yml for Remote Setup
-For remote setup, after generating the public certificates, update the certificate mount paths in docker-compose.yml for both owgw-ui and owprov-ui.
+### Obtain and deploy the public certificate
 
-Replace:
-```
-- "./certs/restapi-cert.pem:/etc/nginx/restapi-cert.pem"
-- "./certs/restapi-key.pem:/etc/nginx/restapi-key.pem"
-```
-with:
-```
-- "./certs/restapi-public-cert.pem:/etc/nginx/restapi-cert.pem"
-- "./certs/restapi-public-key.pem:/etc/nginx/restapi-key.pem"
-```
-### Start OpenWiFi Docker Stack
-```
-docker-compose down --remove-orphans
-docker-compose up -d
+Use the existing certificate if already issued. Otherwise run:
+
+```bash
+sudo certbot certonly --standalone --key-type rsa \
+  --cert-name "$PUBLIC_HOSTNAME" -d "$PUBLIC_HOSTNAME" \
+  -m "$EMAIL" --agree-tos --non-interactive
 ```
 
-### Access Web UI 
-```
-Controller:
-URL: https://<PUBLIC_HOSTNAME>
+Check `sudo certbot certificates`. The certificate name must match the hostname used below. The example supports one deployment per host. Run the installation as the regular deployment account. It saves the username, absolute directory and hostname in a root-owned file, so renewal does not depend on root's home directory. Reinstall after moving the checkout or changing accounts or domains.
 
-Provisioning:
-URL: https://<PUBLIC_HOSTNAME>:8443
-
-Credentials:
-Username: tip@ucentral.com
-Password: openwifi
-```
-
-
-### Automated Let’s Encrypt Certificate Renewal
-#### Create the Deploy Hook Script
-
-Note: <PUBLIC_HOSTNAME> in the script below is a placeholder and must be replaced with your actual hostname.
-
-Create the file:
-```
-sudo tee /usr/local/bin/openwifi-sdk-renew-certs-hook.sh > /dev/null << 'EOF'
-#!/bin/bash
-
-LOG_FILE="/var/log/letsencrypt-renewal.log"
-CERT_DIR="/home/ubuntu/openwifi-sdk/mango-cloud-deployment/docker-compose/certs"
-LE_DIR="/etc/letsencrypt/live/<PUBLIC_HOSTNAME>"
-
-echo "[openwifi-cert-renewal] Certificate renewed at $(date)" > "$LOG_FILE"
-
-cp "$LE_DIR/fullchain.pem" "$CERT_DIR/restapi-public-cert.pem"
-cp "$LE_DIR/privkey.pem"   "$CERT_DIR/restapi-public-key.pem"
-cp "$LE_DIR/chain.pem"     "$CERT_DIR/restapi-public-ca.pem"
-
-chown ubuntu:ubuntu -R "$CERT_DIR"/restapi-public*.pem
-chmod 664 "$CERT_DIR"/restapi-public*.pem
-
-cd /home/ubuntu/openwifi-sdk/mango-cloud-deployment/docker-compose || exit
-
-/usr/bin/docker-compose down
-/usr/bin/docker-compose up -d
-
-echo "[openwifi-cert-renewal] Docker Compose restarted at $(date)" >> "$LOG_FILE"
-EOF
+```bash
+test -f docker-compose.yml && test -d certs && test -n "$PUBLIC_HOSTNAME" &&
+  sudo install -d -m 0755 /etc/mango-cloud /etc/letsencrypt/renewal-hooks/deploy &&
+  printf '%s\n' "$(id -un)" "$(pwd -P)" "$PUBLIC_HOSTNAME" |
+    sudo install -m 0600 /dev/stdin /etc/mango-cloud/deployment.conf &&
+  sudo install -m 0755 mango-cert-deploy.sh /etc/letsencrypt/renewal-hooks/deploy/mango-cloud &&
+  sudo env RENEWED_LINEAGE="/etc/letsencrypt/live/$PUBLIC_HOSTNAME" \
+    /etc/letsencrypt/renewal-hooks/deploy/mango-cloud
 ```
 
-Make it executable:
-```
-sudo chmod +x /usr/local/bin/openwifi-sdk-renew-certs-hook.sh
+The hook checks the certificate and key before installing the public files in `certs/`. It sets the private key to mode 0600. Confirm that the container processes can read it. For a non-root service with a different UID, arrange a dedicated group and mode 0640 in the hook before use. Never make the key world-readable.
+
+### Automatic renewal
+
+Check the existing Certbot scheduler with `systemctl list-timers --all | grep certbot`. For an apt installation using systemd, enable `sudo systemctl enable --now certbot.timer` if needed. Remove only the old Mango Cloud renewal wrapper entry from root's crontab after verifying the new setup. Avoid duplicate renewal schedules.
+
+```bash
+sudo certbot renew --cert-name "$PUBLIC_HOSTNAME" --dry-run
 ```
 
-#### Create the Renewal Wrapper Script
+After successful renewal, Certbot invokes the hook for the matching certificate. It recreates running REST services and UIs, briefly interrupting access. It leaves stopped services, Kafka, PostgreSQL and Network Topology alone. Review pending Compose changes before testing because recreation can apply them. On Certbot versions supporting it, test the hook during a maintenance window with the stack running:
 
-This script checks whether the current certificate will expire within the next 48 hours. If yes, it forces renewal and then runs the deploy hook.
-```
-sudo tee /usr/local/bin/openwifi-sdk-renew-certs.sh > /dev/null << 'EOF'
-#!/bin/bash
-set -euo pipefail
-
-CERT_FILE="/etc/letsencrypt/live/<PUBLIC_HOSTNAME>/cert.pem"
-HOOK_SCRIPT="/usr/local/bin/openwifi-sdk-renew-certs-hook.sh"
-LOG_FILE="/var/log/letsencrypt-renewal.log"
-
-if ! openssl x509 -checkend 172800 -noout -in "$CERT_FILE"; then
-  echo "[openwifi-cert-renewal] Certificate expires in less than 48 hours. Renewing at $(date)" >> "$LOG_FILE"
-  certbot renew --cert-name <PUBLIC_HOSTNAME> --force-renewal --quiet
-  "$HOOK_SCRIPT"
-else
-  echo "[openwifi-cert-renewal] Certificate is still valid for more than 48 hours. No renewal needed at $(date)" >> "$LOG_FILE"
-fi
-EOF
-```
-Make it executable:
-```
-sudo chmod +x /usr/local/bin/openwifi-sdk-renew-certs.sh
-```
-#### Set up Cron Job for Automatic Renewal Checks
-
-Edit the root crontab:
-```
-sudo crontab -e
+```bash
+sudo certbot renew --cert-name "$PUBLIC_HOSTNAME" --dry-run --run-deploy-hooks
 ```
 
-Add this entry:
-```
-17 */12 * * * /usr/local/bin/openwifi-sdk-renew-certs.sh
-```
-This checks the certificate every 12 hours and renews it only when less than 48 hours remain before expiry.
+## Start and verify
 
-Check the crontab:
+```bash
+docker compose config -q &&
+  docker compose pull &&
+  docker compose up -d
+docker compose ps -a
+docker compose logs --tail=50 owsec owgw owprov
 ```
-sudo crontab -l
-```
-#### Test the Renewal Logic
 
-To test whether the script runs correctly:
-```
-sudo bash /usr/local/bin/openwifi-sdk-renew-certs.sh
-```
-To verify the current certificate expiry date:
-```
-sudo openssl x509 -enddate -noout -in /etc/letsencrypt/live/<PUBLIC_HOSTNAME>/cert.pem
+Check that the database is healthy, the Kafka initialization job exits successfully and the application services stay running. Confirm that a device connects and monitoring shows recent data.
+
+| Interface | Local | Remote example |
+| --- | --- | --- |
+| Controller | https://openwifi.wlan.local | https://cloud.example.com |
+| Provisioning | https://openwifi.wlan.local:8443 | https://cloud.example.com:8443 |
+
+For a fresh installation using the default account, sign in with `tip@ucentral.com` and `openwifi`. **Change the password immediately** before allowing other users to reach the deployment.
+
+## Service management and troubleshooting
+
+- To inspect a service, use `docker compose logs --tail=100 owgw`. Replace `owgw` with the affected service.
+- To apply configuration changes, run `docker compose config -q && docker compose up -d`. To stop the stack without removing containers, run `docker compose stop`.
+- If the UI fails, check DNS, firewall rules, the Nginx mounts and the OWSEC URL in both UI environment files.
+- If renewal fails, inspect `sudo journalctl -u certbot.service` and `/var/log/letsencrypt/letsencrypt.log`. After fixing a failed deployment, rerun the manual hook command above. Compare the served certificate with the installed certificate on both UI ports:
+
+```bash
+openssl x509 -in certs/restapi-public-cert.pem -noout -serial -enddate
+for port in 443 8443; do
+  openssl s_client -connect "$PUBLIC_HOSTNAME:$port" -servername "$PUBLIC_HOSTNAME" </dev/null |
+    openssl x509 -noout -serial -enddate
+done
 ```
