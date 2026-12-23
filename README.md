@@ -260,6 +260,10 @@ test -f docker-compose.yml && test -d certs && test -n "$PUBLIC_HOSTNAME" &&
 
 The hook checks the certificate and key before installing the public files in `certs/`. It sets the private key to mode 0600. Confirm that the container processes can read it. For a non-root service with a different UID, arrange a dedicated group and mode 0640 in the hook before use. Never make the key world-readable.
 
+For initial installation, leave the target services stopped until the files are installed. After startup verify the TLS endpoints below. For renewal the hook locks the certificate directory and keeps a protected backup during replacement. It restores the previous files on handled failures and retries recreation of the original running services if necessary. Individual renames are atomic, but a power loss can interrupt the set. After an interruption inspect `certs/.renew.*/old` before retrying. Keep these private backups out of Git.
+
+The hook checks the served SHA-256 certificate fingerprint on localhost for each recreated service using the published ports (443, 8443, 16001–16006 including the uploader, and 16009). Adjust the port map for custom bindings. Allow two minutes for TLS startup per deployment or recovery attempt. A successful handshake checks access to the matching key. Check application functionality separately. If recovery fails, preserve the logged backup, correct the underlying problem, restore the three files together with services stopped and restart only the previously running services. Reinstall the hook after updating this script.
+
 ### Automatic renewal
 
 Check the existing Certbot scheduler with `systemctl list-timers --all | grep certbot`. For an apt installation using systemd, enable `sudo systemctl enable --now certbot.timer` if needed. Remove only the old Mango Cloud renewal wrapper entry from root's crontab after verifying the new setup. Avoid duplicate renewal schedules.
