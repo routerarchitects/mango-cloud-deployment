@@ -116,20 +116,38 @@ Run the commands on the machine hosting the containers. For example, connect to 
 ssh -i ~/.ssh/cloud.pem deployer@cloud.example.com
 ```
 
-Install Git and OpenSSL. Follow the [Docker Engine instructions for Ubuntu](https://docs.docker.com/engine/install/ubuntu/) to install Docker Engine and the Compose plugin. Use a trusted deployment account because Docker group membership grants root-level access.
+### Install Docker Engine and Compose
+
+Use the `docker compose` plugin (Compose V2 or later). The legacy `docker-compose` command alone cannot run this guide. Choose one package source.
+
+**Fresh Ubuntu 22.04 with Ubuntu packages** — Enable the Universe repository and Ubuntu updates if needed. Install [docker-compose-v2](https://packages.ubuntu.com/jammy-updates/docker-compose-v2) alongside Docker Engine.
 
 ```bash
-sudo apt update
-sudo apt install -y git openssl
+sudo apt update &&
+  sudo apt install -y git openssl docker.io docker-compose-v2 &&
+  sudo systemctl enable --now docker
+```
+
+If Ubuntu's `docker.io` is already installed and only Compose is missing, run `sudo apt update && sudo apt install -y docker-compose-v2`.
+
+**Docker's official APT repository** — If you use Docker CE, follow the [Docker Engine installation guide](https://docs.docker.com/engine/install/ubuntu/) and install [docker-compose-plugin](https://docs.docker.com/compose/install/linux/). Keep this package source separate from Ubuntu's `docker.io` packages. Install Git and OpenSSL with `sudo apt install -y git openssl`.
+
+### Verify Docker access
+
+Docker group membership gives root-level access. For a trusted deployment account that needs access, run the following command, then log out and back in.
+
+```bash
 sudo usermod -aG docker "$(id -un)"
 ```
 
-Log out and back in to apply the group change. Verify that both commands work without sudo.
+Run both checks without sudo before continuing.
 
 ```bash
-docker info >/dev/null
-docker compose version
+docker info >/dev/null &&
+  docker compose version
 ```
+
+If Docker reports `unknown command: docker compose` or `unknown shorthand flag: 'q'` during configuration validation, check `docker compose version` first. If it fails, install the plugin matching your Docker package source above.
 
 ## Clone the release
 
@@ -145,7 +163,7 @@ pwd -P
 
 ## Common configuration
 
-Keep credentials, private keys and backups out of Git. Review the default database and service credentials before exposing the deployment. If a package requires authentication, sign in to GHCR using the deployment account.
+Keep credentials, private keys and backups out of Git. Review the default database and service credentials before exposing the deployment.
 
 ### Firmware storage
 
@@ -280,13 +298,28 @@ sudo certbot renew --cert-name "$PUBLIC_HOSTNAME" --dry-run --run-deploy-hooks
 
 ## Start and verify
 
+Run the following commands from the repository's `docker-compose` directory as the deployment account. The final command shows the last 50 log lines per service.
+
 ```bash
 docker compose config -q &&
   docker compose pull &&
-  docker compose up -d
-docker compose ps -a
-docker compose logs --tail=50 owsec owgw owprov
+  docker compose up -d &&
+  docker compose ps -a &&
+  docker compose logs --tail=50
 ```
+
+If the pull fails with `ghcr.io` and `denied: denied`, the remaining commands will not run. Other pulls may show `Interrupted`. For restricted images, use a GitHub account with package read access and a [personal access token (classic)](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) with `read:packages`. Authorize the token for organization SSO if required.
+
+Run login separately. Enter your GitHub username, then paste the token at the password prompt. Configure a [Docker credential helper](https://docs.docker.com/reference/cli/docker/login/#credential-stores) to avoid unencrypted credential storage.
+
+```bash
+read -rp "GitHub username: " github_user
+docker login ghcr.io -u "$github_user"
+```
+
+After login succeeds, retry the affected image (for example, `docker compose pull owsec`). If access is still denied, verify package permissions and the configured image tag. Once the pull succeeds, rerun the full startup block above.
+
+For live logs use `docker compose logs -f`. Press Ctrl+C to stop following logs while the services continue running.
 
 Check that the database is healthy, the Kafka initialization job exits successfully and the application services stay running. Confirm that a device connects and monitoring shows recent data.
 
