@@ -284,21 +284,15 @@ The hook checks the served SHA-256 certificate fingerprint on localhost for each
 
 ### Automatic renewal
 
-Check the existing Certbot scheduler with `systemctl list-timers --all | grep certbot`. For an apt installation using systemd, enable `sudo systemctl enable --now certbot.timer` if needed. Remove only the old Mango Cloud renewal wrapper entry from root's crontab after verifying the new setup. Avoid duplicate renewal schedules.
+Check the existing Certbot scheduler with `systemctl list-timers --all | grep certbot`. For an apt installation using systemd, enable `sudo systemctl enable --now certbot.timer` if needed. Existing installations should follow the [upgrade procedure](release-notes/v1.0.1.md#upgrade-an-existing-deployment).
 
 ```bash
 sudo certbot renew --cert-name "$PUBLIC_HOSTNAME" --dry-run
 ```
 
-After successful renewal, Certbot invokes the hook for the matching certificate. It recreates running REST services and UIs, briefly interrupting access. It leaves stopped services, Kafka, PostgreSQL and Network Topology alone. Review pending Compose changes before testing because recreation can apply them. On Certbot versions supporting it, test the hook during a maintenance window with the stack running:
-
-```bash
-sudo certbot renew --cert-name "$PUBLIC_HOSTNAME" --dry-run --run-deploy-hooks
-```
-
 ## Start and verify
 
-Run the following commands from the repository's `docker-compose` directory as the deployment account. The final command shows the last 50 log lines per service.
+Keep users and external writers disconnected until the required PostgreSQL checks below pass. Run the following commands from the repository's `docker-compose` directory as the deployment account. The final command shows the last 50 log lines per service.
 
 ```bash
 docker compose config -q &&
@@ -329,6 +323,36 @@ Check that the database is healthy, the Kafka initialization job exits successfu
 | Provisioning | https://openwifi.wlan.local:8443 | https://cloud.example.com:8443 |
 
 For a fresh installation using the default account, sign in with `tip@ucentral.com` and `openwifi`. **Change the password immediately** before allowing other users to reach the deployment.
+
+### Required PostgreSQL checks for fresh installations
+
+Keep client access blocked until verification completes. OWAnalytics creates the boards table on startup. Wait for that table before stopping the writer. Run these commands from the Compose directory using the bundled PostgreSQL service. Pause any other board writers.
+
+```bash
+docker compose exec -T postgresql sh -ec 'psql -X -v ON_ERROR_STOP=1 -U "$OWANALYTICS_DB_USER" -d "$OWANALYTICS_DB" -c "SELECT 1 FROM public.boards LIMIT 0"' &&
+  docker compose stop owanalytics &&
+  bash ensure-board-rules.sh &&
+  docker compose start owanalytics &&
+  docker compose ps -a
+```
+
+If the table is missing, inspect OWAnalytics logs and wait for initialization. On migration failure keep writes paused and follow the [recovery procedure](release-notes/v1.0.1.md#board-migration). The script checks both definitions in a transaction and leaves existing rows untouched. Confirm monitoring and board operations after restart before admitting users.
+
+### Test certificate deployment after startup (remote only)
+
+After successful renewal, Certbot invokes the hook for the matching certificate. It recreates running REST services and UIs, briefly interrupting access. It leaves stopped services, Kafka, PostgreSQL and Network Topology alone. Review pending Compose changes before testing because recreation can apply them. On Certbot versions supporting it, test the hook during a maintenance window with the stack running:
+
+```bash
+sudo certbot renew --cert-name "$PUBLIC_HOSTNAME" --dry-run --run-deploy-hooks
+```
+
+Check the hook output for the expected running services. A result of `Recreated: none` only tests file installation. Verify the active certificate, hostname and trust chain on the standard public ports.
+
+```bash
+bash verify-public-tls.sh "$PUBLIC_HOSTNAME"
+```
+
+A simulated renewal uses the active certificate. Repeat the checks after actual rotation.
 
 ## Service management and troubleshooting
 
