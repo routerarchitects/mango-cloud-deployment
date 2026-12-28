@@ -1,126 +1,32 @@
 # Mango Cloud - Open-Source TIP OpenLAN/OpenWiFi Cloud Controller
 
-**Mango Cloud is an open-source OpenLAN/OpenWiFi cloud platform and cloud controller for managed Wi-Fi and connectivity operations.**
-
-[Mango Cloud](https://www.mangowifi.cloud/) is developed by [Router Architects](https://www.routerarchitects.com/) to help ISPs, MSPs, OEMs, and system integrators build and operate open, extensible managed-connectivity platforms.
-
-Mango Cloud provides a common cloud operations layer across OpenWiFi access points and OpenLAN connectivity infrastructure, with services for device provisioning, monitoring, firmware management, subscriber operations, topology, analytics, security, and operational workflows.
-
-> **Own the platform. Avoid closed vendor lock-in. Extend it for your own services and workflows.**
-
-## Why Mango Cloud?
-
-Mango Cloud is designed for providers that want the flexibility of open networking without having to assemble and operate disconnected components themselves.
-
-Key capabilities include:
-
-* **Device lifecycle management** — provisioning, onboarding, configuration, monitoring, firmware management, and diagnostics
-* **OpenWiFi management** — cloud management for compatible OpenWiFi access points and CPE
-* **OpenLAN connectivity** — a common cloud operations layer across OpenWiFi access points(OWF), OpenLAN switches(OLS), and OpenLAN gateways(OLG).
-* **Subscriber operations** — subscriber onboarding, device assignment, service lifecycle, and self-service workflows
-* **Multi-tenant operations** — operators, tenants, locations, venues, hierarchies, and role-based workflows
-* **Topology and analytics** — network topology, telemetry, operational analytics, and troubleshooting visibility
-* **Open APIs** — API-driven integrations with OSS/BSS, billing, captive portals, CRM, support systems, and provider-specific workflows
-* **Self-hosted deployment** — deploy and operate Mango Cloud using your own infrastructure and Docker Compose
-  
-## Who Is Mango Cloud For?
-
-Mango Cloud is designed for:
-
-- ISPs building residential and MDU Wi-Fi services
-- MSPs delivering managed enterprise Wi-Fi
-- OEMs and system integrators building OpenLAN/OpenWiFi solutions
-- Connectivity providers that want an open alternative to closed cloud-managed networking platforms
-
-
-## Managed Connectivity Use Cases
-
-Mango Cloud can be used as the cloud operations layer for:
-
-* Residential Wi-Fi
-* MDU Wi-Fi
-* Hospitality Wi-Fi
-* Public Wi-Fi and hotspots
-* MSP-managed enterprise Wi-Fi
-* Edge IoT connectivity deployments
-## Mango Cloud Architecture
+[Mango Cloud](https://www.mangowifi.cloud/), developed by [Router Architects](https://www.routerarchitects.com/), provides self-hosted device provisioning, monitoring, firmware management, subscriber operations, network topology and analytics for managed OpenLAN/OpenWiFi networks.
 
 ![Mango Cloud component architecture](./mango-cloud-components.drawio.png)
 
-The Mango Cloud deployment combines OpenWiFi cloud services with Router Architects-developed platform components and operational workflows.
-
-The current Docker Compose stack includes:
-
-| Component          | Role                                                              |
-| ------------------ | ----------------------------------------------------------------- |
-| `owgw`             | uCentral gateway and access-point communication                   |
-| `owgw-ui`          | Wi-Fi controller user interface                                   |
-| `owprov`           | Provisioning, inventory, subscriber, entity, and venue management |
-| `owprov-ui`        | Provisioning and operations user interface                        |
-| `owsec`            | Security and authentication services                              |
-| `owfms`            | Firmware lifecycle management                                     |
-| `owanalytics`      | Wi-Fi and network analytics                                       |
-| `owsub`            | Subscriber self-service workflows                                 |
-| `network-topology` | Network topology and connectivity visibility                      |
-| `kafka`            | Inter-service messaging                                           |
-| `postgresql`       | Persistent platform data                                          |
-
-## Open-Source Components
-
-Mango Cloud is built from public component repositories maintained under the Router Architects GitHub organization.
-
-* [uCentral Gateway — OWGW](https://github.com/routerarchitects/ra-wlan-cloud-ucentralgw)
-* [Wi-Fi Controller UI — OWGW UI](https://github.com/routerarchitects/ra-wlan-cloud-ucentralgw-ui)
-* [Provisioning Service — OWPROV](https://github.com/routerarchitects/ra-wlan-cloud-owprov)
-* [Provisioning UI — OWPROV UI](https://github.com/routerarchitects/ra-wlan-cloud-owprov-ui)
-* [Analytics Service](https://github.com/routerarchitects/ra-wlan-cloud-analytics)
-* [Security Service — OWSEC](https://github.com/routerarchitects/ra-wlan-cloud-ucentralsec)
-* [Firmware Management Service — OWFMS](https://github.com/routerarchitects/ra-wlan-cloud-ucentralfms)
-* [Subscriber Portal](https://github.com/routerarchitects/ra-wlan-cloud-userportal)
-* [Network Topology Service](https://github.com/routerarchitects/ra-openlan-nw-topology)
-
-Each component can be cloned and built independently, or the complete platform can be deployed using this repository.
+| Component | Role |
+| --- | --- |
+| [OWGW](https://github.com/routerarchitects/ra-wlan-cloud-ucentralgw) | Gateway and device communication |
+| [OWGW UI](https://github.com/routerarchitects/ra-wlan-cloud-ucentralgw-ui) | Controller UI |
+| [OWPROV](https://github.com/routerarchitects/ra-wlan-cloud-owprov) | Provisioning and inventory |
+| [OWPROV UI](https://github.com/routerarchitects/ra-wlan-cloud-owprov-ui) | Provisioning UI |
+| [OWSEC](https://github.com/routerarchitects/ra-wlan-cloud-ucentralsec) | Security and authentication |
+| [OWFMS](https://github.com/routerarchitects/ra-wlan-cloud-ucentralfms) | Firmware management |
+| [OWAnalytics](https://github.com/routerarchitects/ra-wlan-cloud-analytics) | Monitoring and analytics |
+| [OWSUB](https://github.com/routerarchitects/ra-wlan-cloud-userportal) | Subscriber operations |
+| [Network Topology](https://github.com/routerarchitects/ra-openlan-nw-topology) | Connectivity and topology |
+| Kafka | Inter-service messaging |
+| PostgreSQL | Persistent data |
 
 ## Deployment
 
-See the [Mango Cloud v1.0.1 release notes](release-notes/v1.0.1.md) for service versions, changes and upgrade instructions. Docker Compose reads the image tags from `docker-compose/.env`.
-
-This repository provides the Docker Compose configuration required to deploy the Mango Cloud stack.
-
-It includes support for:
-
-* Local development deployments
-* Remote/cloud deployments
-* Self-signed certificates for development
-* Public certificates using Let's Encrypt
-* Custom certificates
-* Building and using your own Mango Cloud component images
-
-For production deployments, review all certificate, credential, networking, and infrastructure settings before exposing the platform publicly.
-
-## Learn More
-
-* **Mango Cloud:** https://www.mangowifi.cloud/
-* **Router Architects:** https://www.routerarchitects.com/
-* **GitHub Organization:** https://github.com/routerarchitects
-
----
+- **Fresh installation:** follow this README for local or remote setup.
+- **Existing installation:** follow the [v1.0.1 upgrade guide](release-notes/v1.0.1.md#upgrade-an-existing-deployment) to retain data and configuration.
+- [Release notes and component versions](release-notes/v1.0.1.md)
 
 ## Prerequisites
 
-For an existing installation, see [upgrade and rollback](release-notes/v1.0.1.md#upgrade-an-existing-deployment) before changing files. These instructions assume a fresh Ubuntu server, Bash, a regular deployment account with sudo access and the Docker Compose plugin. For a remote installation, start with at least 8 GB of RAM.
-
-Run the commands on the machine hosting the containers. For example, connect to a remote server using your actual account, key and address:
-
-```bash
-ssh -i ~/.ssh/cloud.pem deployer@cloud.example.com
-```
-
-### Install Docker Engine and Compose
-
-Use the `docker compose` plugin (Compose V2 or later). The legacy `docker-compose` command alone cannot run this guide. Choose one package source.
-
-**Fresh Ubuntu 22.04 with Ubuntu packages** — Enable the Universe repository and Ubuntu updates if needed. Install [docker-compose-v2](https://packages.ubuntu.com/jammy-updates/docker-compose-v2) alongside Docker Engine.
+Use Ubuntu 22.04 or later, Bash, a sudo-enabled deployment account and Docker Compose V2 (remote: at least 8 GB RAM). Choose one Docker package source. For Ubuntu packages (enable Universe and updates if needed):
 
 ```bash
 sudo apt update &&
@@ -128,46 +34,34 @@ sudo apt update &&
   sudo systemctl enable --now docker
 ```
 
-If Ubuntu's `docker.io` is already installed and only Compose is missing, run `sudo apt update && sudo apt install -y docker-compose-v2`.
+For Docker CE, follow the [Docker installation guide](https://docs.docker.com/engine/install/ubuntu/) and install `docker-compose-plugin`, Git and OpenSSL instead. Do not mix package sources.
 
-**Docker's official APT repository** — If you use Docker CE, follow the [Docker Engine installation guide](https://docs.docker.com/engine/install/ubuntu/) and install [docker-compose-plugin](https://docs.docker.com/compose/install/linux/). Keep this package source separate from Ubuntu's `docker.io` packages. Install Git and OpenSSL with `sudo apt install -y git openssl`.
-
-### Verify Docker access
-
-Docker group membership gives root-level access. For a trusted deployment account that needs access, run the following command, then log out and back in.
+Allow the trusted deployment account to access Docker (root-level access), then log out and back in.
 
 ```bash
 sudo usermod -aG docker "$(id -un)"
 ```
 
-Run both checks without sudo before continuing.
-
 ```bash
-docker info >/dev/null &&
-  docker compose version
+docker info >/dev/null && docker compose version
 ```
 
-If Docker reports `unknown command: docker compose` or `unknown shorthand flag: 'q'` during configuration validation, check `docker compose version` first. If it fails, install the plugin matching your Docker package source above.
+Use `docker compose`, not the legacy `docker-compose`. If you get an unknown command or `unknown shorthand flag: 'q'`, install the Compose V2 plugin for your Docker package source.
 
 ## Clone the release
-
-Choose any directory owned by your deployment account. Run the remaining commands from the repository's `docker-compose` directory. If you reconnect, return to that directory and set the hostname again for remote setup.
 
 ```bash
 mkdir -p "$HOME/openwifi-sdk"
 cd "$HOME/openwifi-sdk"
 git clone --branch release-mango/v1.0.1 https://github.com/routerarchitects/mango-cloud-deployment.git
 cd mango-cloud-deployment/docker-compose
-pwd -P
 ```
+
+Run remaining commands from this directory. Stop on errors. Keep credentials and private keys out of Git. Use the same Compose project name throughout (export `COMPOSE_PROJECT_NAME` if using a custom name).
 
 ## Common configuration
 
-Keep credentials, private keys and backups out of Git. Review the default database and service credentials before exposing the deployment.
-
-### Firmware storage
-
-In `owfms.env`, uncomment and set the bucket details. Store the firmware images and metadata in this bucket. Verify that device groups and types appear in both web interfaces.
+**Firmware storage:** uncomment and configure the firmware bucket in `owfms.env`.
 
 ```dotenv
 S3_BUCKETNAME=<firmware-bucket-name>
@@ -178,9 +72,7 @@ S3_BUCKET_URI=s3.<aws-region>.amazonaws.com/<firmware-bucket-name>
 FIRMWAREDB_MAXAGE=365
 ```
 
-### Subscriber verification email
-
-To enable verification emails, uncomment and configure these settings in `owsec.env`. This example uses a [Google app password](https://myaccount.google.com/apppasswords).
+**Subscriber verification email (optional):** uncomment and configure `owsec.env` if email verification is required.
 
 ```dotenv
 MAILER_ENABLED=true
@@ -192,32 +84,30 @@ MAILER_PORT=587
 MAILER_TEMPLATES=$OWSEC_ROOT/templates
 ```
 
-### Device certificates
+**Device certificates:** follow the [certificate generation guide](https://github.com/routerarchitects/mango_cloud_cert_generation) and place these files in `certs/`:
 
-Follow the [certificate generation guide](https://github.com/routerarchitects/mango_cloud_cert_generation) for both local and remote installations. The device and controller must trust the appropriate issuing authority. Install these files in `certs/`:
+- `clientcas.pem`, `issuer.pem`, `root.pem`
+- `websocket-cert.pem`, `websocket-key.pem`
 
-- `clientcas.pem`, `issuer.pem` and `root.pem`
-- `websocket-cert.pem` and `websocket-key.pem`
-
-Keep the internal REST certificates in place. Choose **one** of the following setup paths.
+Keep the internal REST certificates. Review database and service credentials before allowing external access. Choose local or remote setup below.
 
 ## Local setup
 
-On the computer running the browser, map `openwifi.wlan.local` to the Docker host. Use loopback only if both run on the same machine. Check any existing entry before changing it.
+On the browser's machine, edit `/etc/hosts` (e.g. `sudo nano /etc/hosts`) and add or update the entry below (replace loopback with the Docker host IP if different).
+
+```text
+127.0.0.1 openwifi.wlan.local
+```
 
 ```bash
-grep -Eq '^[[:space:]]*[^#[:space:]]+[[:space:]]+([^#]*[[:space:]])?openwifi\.wlan\.local([[:space:]]|$)' /etc/hosts ||
-  echo '127.0.0.1 openwifi.wlan.local' | sudo tee -a /etc/hosts
 getent hosts openwifi.wlan.local
 ```
 
-Use the trusted local CA for HTTPS. Continue to [start and verify](#start-and-verify).
+Trust the local CA and continue to [start and verify](#start-and-verify).
 
 ## Remote setup
 
-### DNS and network access
-
-Point the public hostname's A record to the server. If an AAAA record exists, ensure IPv6 reaches the same deployment. Replace both example values before continuing.
+Point your public DNS hostname at the server (including IPv6 if configured). Replace the examples below.
 
 ```bash
 PUBLIC_HOSTNAME=cloud.example.com
@@ -226,9 +116,9 @@ getent ahosts "$PUBLIC_HOSTNAME"
 sudo apt install -y certbot python3
 ```
 
-Review the host firewall and cloud security group. Allow only traffic needed for your deployment. Published Docker ports may also be reachable directly.
+Configure the firewall and cloud security group. Restrict published Docker ports to the required sources.
 
-| Purpose | Ports | Intended sources |
+| Purpose | Ports | Sources |
 | --- | --- | --- |
 | SSH | TCP 22 | Administrators |
 | Certbot standalone HTTP validation | TCP 80 | Public during issuance and renewal. Keep the port free for Certbot. |
@@ -240,14 +130,14 @@ Review the host firewall and cloud security group. Allow only traffic needed for
 
 ### Configure the public hostname
 
-Back up the deployment configuration outside the checkout first. Run this once on a fresh deployment. The helper configures the six public REST services. The hostname replacement leaves internal service names intact.
+Back up configuration before editing. For a fresh installation, run:
 
 ```bash
-bash ./update_openwifi_public_certs.sh &&
+bash update_openwifi_public_certs.sh &&
   sed -i "s|openwifi\.wlan\.local|$PUBLIC_HOSTNAME|g" ./*.env
 ```
 
-In `docker-compose.yml`, replace the two Nginx certificate mounts in **both** `owgw-ui` and `owprov-ui` with the following lines. Preserve the other mounts and indentation.
+In `docker-compose.yml`, replace the existing REST certificate and key mounts of **both** `owgw-ui` and `owprov-ui`:
 
 ```yaml
       - "./certs/restapi-public-cert.pem:/etc/nginx/restapi-cert.pem:ro"
@@ -256,7 +146,7 @@ In `docker-compose.yml`, replace the two Nginx certificate mounts in **both** `o
 
 ### Obtain and deploy the public certificate
 
-Use the existing certificate if already issued. Otherwise run:
+If the certificate already exists, reuse it; otherwise issue one:
 
 ```bash
 sudo certbot certonly --standalone --key-type rsa \
@@ -264,7 +154,9 @@ sudo certbot certonly --standalone --key-type rsa \
   -m "$EMAIL" --agree-tos --non-interactive
 ```
 
-Check `sudo certbot certificates`. The certificate name must match the hostname used below. The example supports one deployment per host. Run the installation as the regular deployment account. It saves the username, absolute directory, hostname and Compose project name in a root-owned file, so renewal does not depend on root's home directory. Reinstall **both** the hook and its configuration when upgrading from a three-line configuration or changing the account, directory, project or domain. Export the original `COMPOSE_PROJECT_NAME` first if you used `-p`. Use the same project and environment files for interactive and unattended commands. This procedure requires Python 3 and a Compose V2 plugin supporting `--dry-run --progress plain`.
+Check `sudo certbot certificates`. Use the matching certificate name for `PUBLIC_HOSTNAME`.
+
+Install the renewal hook and its four-line configuration as the deployment account. This supports one deployment per host. Use the existing project name, live Compose directory and a Compose V2 plugin supporting dry-run.
 
 ```bash
 test -f docker-compose.yml && test -d certs && test -n "$PUBLIC_HOSTNAME" &&
@@ -278,35 +170,29 @@ test -f docker-compose.yml && test -d certs && test -n "$PUBLIC_HOSTNAME" &&
     /etc/letsencrypt/renewal-hooks/deploy/mango-cloud
 ```
 
-The hook verifies the hostname, server purpose, host trust chain using the intermediates in `fullchain.pem`, and matching private key before installing files in `certs/`. It sets the private key to mode 0600. Confirm that the container processes can read it. For a non-root service with a different UID, arrange a dedicated group and mode 0640 in the hook before use. Never make the key world-readable.
-
-For initial installation, leave the target services stopped until the files are installed. After startup verify the TLS endpoints below. For renewal the hook locks the certificate directory and keeps a protected backup during replacement. It restores the previous files on handled failures and retries recreation of the original running services if necessary. Individual renames are atomic, but a power loss can interrupt the set. After an interruption inspect `certs/.renew.*/old` before retrying. Keep these private backups out of Git.
-
-The hook verifies trust and hostname and checks the served SHA-256 certificate fingerprint on localhost for each recreated service using the published ports (443, 8443, 16001–16006 including the uploader, and 16009). Adjust the port map for custom bindings. Allow two minutes for TLS startup per deployment or recovery attempt. A successful handshake checks access to the matching key. Check application functionality separately. If recovery fails, preserve the logged backup, correct the underlying problem, restore the three files together with services stopped and restart only the previously running services. Reinstall the hook after updating this script.
+For fresh installation, leave services stopped until this succeeds. Reinstall both the hook and its configuration when updating the script or changing the deployment details. The hook installs the key with mode 0600; verify container access. If a non-root service requires access, configure a dedicated group and mode 0640 in the hook before use. Never make the key world-readable.
 
 ### Automatic renewal
 
-Check the existing Certbot scheduler with `systemctl list-timers --all | grep certbot`. For an apt installation using systemd, enable `sudo systemctl enable --now certbot.timer` if needed. Existing installations should follow the [upgrade procedure](release-notes/v1.0.1.md#upgrade-an-existing-deployment).
+Check the existing scheduler. For apt-based Certbot, enable its timer if needed. Do not add another scheduler.
 
 ```bash
-sudo certbot renew --cert-name "$PUBLIC_HOSTNAME" --dry-run
+systemctl list-timers --all | grep certbot
+sudo systemctl enable --now certbot.timer
 ```
 
-### Retry a blocked certificate deployment
-
-Before replacing files, the hook checks the running targets against a Compose dry run and compares their local and running image IDs. Unsupported dry-run output, multiple replicas, pending changes or a busy maintenance lock block deployment. Use one container per service. Keep configuration and tags stable during renewal. Acquire the [maintenance lock](release-notes/v1.0.1.md#maintenance-lock) before editing live configuration, pulling replacement images or rolling back. The lock is advisory and all operators must use it.
-
-If Certbot renewed the certificate but deployment failed, the live services may still serve the old certificate. Inspect the hook log, check the expiry and compare `docker compose ps -a` and `docker compose images` with the intended deployment. Revert pending changes or complete the controlled upgrade including migration. After releasing the lock, retry the **existing renewed lineage** promptly and verify the endpoints. Set `PUBLIC_HOSTNAME` to the configured certificate name first.
-
-```bash
-sudo env RENEWED_LINEAGE="/etc/letsencrypt/live/${PUBLIC_HOSTNAME:?}" \
-  /etc/letsencrypt/renewal-hooks/deploy/mango-cloud &&
-  bash verify-public-tls.sh "$PUBLIC_HOSTNAME"
-```
+Certbot renews certificates before expiry using its normal renewal policy. After successful renewal, the hook validates the certificate, key and chain, then recreates only the running REST services and UIs, checking their TLS endpoints. Expect a brief interruption; stopped services, PostgreSQL, Kafka and Network Topology are unchanged.
 
 ## Start and verify
 
-Keep users and external writers disconnected until the required PostgreSQL checks below pass. Run the following commands from the repository's `docker-compose` directory as the deployment account. The final command shows the last 50 log lines per service.
+If GHCR requires authentication, log in with your GitHub username and a [classic PAT](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) with `read:packages` (SSO-authorized if required). Paste the token at the password prompt.
+
+```bash
+read -rp "GitHub username: " github_user
+docker login ghcr.io -u "$github_user"
+```
+
+Keep external writers and users disconnected until database checks pass.
 
 ```bash
 docker compose config -q &&
@@ -316,31 +202,11 @@ docker compose config -q &&
   docker compose logs --tail=50
 ```
 
-If the pull fails with `ghcr.io` and `denied: denied`, the remaining commands will not run. Other pulls may show `Interrupted`. For restricted images, use a GitHub account with package read access and a [personal access token (classic)](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) with `read:packages`. Authorize the token for organization SSO if required.
-
-Run login separately. Enter your GitHub username, then paste the token at the password prompt. Configure a [Docker credential helper](https://docs.docker.com/reference/cli/docker/login/#credential-stores) to avoid unencrypted credential storage.
-
-```bash
-read -rp "GitHub username: " github_user
-docker login ghcr.io -u "$github_user"
-```
-
-After login succeeds, retry the affected image (for example, `docker compose pull owsec`). If access is still denied, verify package permissions and the configured image tag. Once the pull succeeds, rerun the full startup block above.
-
-For live logs use `docker compose logs -f`. Press Ctrl+C to stop following logs while the services continue running.
-
-Check that the database is healthy, the Kafka initialization job exits successfully and the application services stay running. Confirm that a device connects and monitoring shows recent data.
-
-| Interface | Local | Remote example |
-| --- | --- | --- |
-| Controller | https://openwifi.wlan.local | https://cloud.example.com |
-| Provisioning | https://openwifi.wlan.local:8443 | https://cloud.example.com:8443 |
-
-For a fresh installation using the default account, sign in with `tip@ucentral.com` and `openwifi`. **Change the password immediately** before allowing other users to reach the deployment.
+If a pull reports `denied: denied`, check GHCR login, package access and image tags, then retry the block. For live logs, use `docker compose logs -f`.
 
 ### Required PostgreSQL checks for fresh installations
 
-Keep client access blocked until verification completes. OWAnalytics creates the boards table on startup. Wait for that table before stopping the writer. Run these commands from the Compose directory using the bundled PostgreSQL service. Pause any other board writers. Use the same Compose project name used at startup. If you used `-p`, export that name as `COMPOSE_PROJECT_NAME` for all commands including the helper. The helper checks the running PostgreSQL container's Compose working directory before applying SQL.
+Wait for OWAnalytics to create the boards table. Then install the required venue rules with all board writers paused:
 
 ```bash
 docker compose exec -T postgresql sh -ec 'psql -X -v ON_ERROR_STOP=1 -U "$OWANALYTICS_DB_USER" -d "$OWANALYTICS_DB" -c "SELECT 1 FROM public.boards LIMIT 0"' &&
@@ -350,35 +216,50 @@ docker compose exec -T postgresql sh -ec 'psql -X -v ON_ERROR_STOP=1 -U "$OWANAL
   docker compose ps -a
 ```
 
-If the table is missing, inspect OWAnalytics logs and wait for initialization. On migration failure keep writes paused and follow the [recovery procedure](release-notes/v1.0.1.md#board-migration). The script checks both definitions in a transaction and leaves existing rows untouched. Confirm monitoring and board operations after restart before admitting users.
+If the table is missing, wait for initialization or check OWAnalytics logs. If migration fails, keep writers stopped and follow [board migration recovery](release-notes/v1.0.1.md#board-migration). No existing board rows are changed by the migration.
 
 ### Test certificate deployment after startup (remote only)
 
-After successful renewal, Certbot invokes the hook for the matching certificate. It recreates running REST services and UIs, briefly interrupting access. It leaves stopped services, Kafka, PostgreSQL and Network Topology alone. Resolve pending Compose changes before testing. The hook rejects a dry run that would change containers. On Certbot versions supporting it, test the hook during a maintenance window with the stack running:
+With the stack running and no configuration changes pending, test Certbot and the hook during a maintenance window:
 
 ```bash
-sudo certbot renew --cert-name "$PUBLIC_HOSTNAME" --dry-run --run-deploy-hooks
+sudo certbot renew --cert-name "$PUBLIC_HOSTNAME" --dry-run --run-deploy-hooks &&
+  bash verify-public-tls.sh "$PUBLIC_HOSTNAME"
 ```
 
-Check the hook output for the expected running services. A result of `Recreated: none` only tests file installation. Verify the active certificate, hostname and trust chain on the standard public ports.
+Check the hook output for errors and the expected recreated services. `Recreated: none` tests file installation only. The dry run uses the active certificate; repeat TLS checks after real renewal. The verification script assumes the standard ports and all endpoints running.
 
-```bash
-bash verify-public-tls.sh "$PUBLIC_HOSTNAME"
-```
+### Check the deployment
 
-A simulated renewal uses the active certificate. Repeat the checks after actual rotation.
+PostgreSQL must be healthy, `init-kafka` must exit successfully, and application services must stay running.
+
+| Interface | Local | Remote example |
+| --- | --- | --- |
+| Controller | https://openwifi.wlan.local | https://cloud.example.com |
+| Provisioning | https://openwifi.wlan.local:8443 | https://cloud.example.com:8443 |
+
+Default login: `tip@ucentral.com` / `openwifi`. Change the password immediately. Verify both UIs, authenticated APIs, firmware/device types, AP connectivity (if available), monitoring and board operations before allowing users.
 
 ## Service management and troubleshooting
 
-- To inspect a service, use `docker compose logs --tail=100 owgw`. Replace `owgw` with the affected service.
-- To apply configuration changes, run `docker compose config -q && docker compose up -d`. To stop the stack without removing containers, run `docker compose stop`.
-- If the UI fails, check DNS, firewall rules, the Nginx mounts and the OWSEC URL in both UI environment files.
-- If renewal fails, inspect `sudo journalctl -u certbot.service` and `/var/log/letsencrypt/letsencrypt.log`. After fixing a failed deployment, rerun the manual hook command above. Compare the served certificate with the installed certificate on both UI ports:
+Acquire the [maintenance lock](release-notes/v1.0.1.md#maintenance-lock) before changing live configuration, pulling images or rolling back on a remote deployment. Release it after changes are verified. Use one container per service.
+
+| Task | Command or action |
+| --- | --- |
+| Service logs | `docker compose logs --tail=100 owgw` (replace service as needed) |
+| Apply configuration | `docker compose config -q && docker compose up -d` |
+| Stop services | `docker compose stop` |
+| UI unavailable | Check DNS, firewall, certificate mounts and OWSEC URL in UI env files |
+| Renewal logs | `sudo journalctl -u certbot.service` or `/var/log/letsencrypt/letsencrypt.log` |
+
+### Retry a blocked certificate deployment
+
+The hook refuses renewal deployment if maintenance is running or Compose configuration/image changes are pending. It restores the previous files and services on handled failures. If recovery fails or is interrupted, acquire the maintenance lock after the hook exits, stop the affected services, preserve and inspect the protected backup in `certs/.renew.*/old`, restore the three certificate files together and recover only previously running services. Check TLS before restoring access.
+
+If Certbot has renewed but deployment was blocked, correct the problem (finish or roll back pending deployment changes), release the lock, then retry the existing lineage without forcing another issuance.
 
 ```bash
-openssl x509 -in certs/restapi-public-cert.pem -noout -serial -enddate
-for port in 443 8443; do
-  openssl s_client -connect "$PUBLIC_HOSTNAME:$port" -servername "$PUBLIC_HOSTNAME" </dev/null |
-    openssl x509 -noout -serial -enddate
-done
+sudo env RENEWED_LINEAGE="/etc/letsencrypt/live/${PUBLIC_HOSTNAME:?}" \
+  /etc/letsencrypt/renewal-hooks/deploy/mango-cloud &&
+  bash verify-public-tls.sh "$PUBLIC_HOSTNAME"
 ```
