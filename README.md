@@ -1,395 +1,265 @@
 # Mango Cloud - Open-Source TIP OpenLAN/OpenWiFi Cloud Controller
 
-**Mango Cloud is an open-source OpenLAN/OpenWiFi cloud platform and cloud controller for managed Wi-Fi and connectivity operations.**
-
-[Mango Cloud](https://www.mangowifi.cloud/) is developed by [Router Architects](https://www.routerarchitects.com/) to help ISPs, MSPs, OEMs, and system integrators build and operate open, extensible managed-connectivity platforms.
-
-Mango Cloud provides a common cloud operations layer across OpenWiFi access points and OpenLAN connectivity infrastructure, with services for device provisioning, monitoring, firmware management, subscriber operations, topology, analytics, security, and operational workflows.
-
-> **Own the platform. Avoid closed vendor lock-in. Extend it for your own services and workflows.**
-
-## Why Mango Cloud?
-
-Mango Cloud is designed for providers that want the flexibility of open networking without having to assemble and operate disconnected components themselves.
-
-Key capabilities include:
-
-* **Device lifecycle management** — provisioning, onboarding, configuration, monitoring, firmware management, and diagnostics
-* **OpenWiFi management** — cloud management for compatible OpenWiFi access points and CPE
-* **OpenLAN connectivity** — a common cloud operations layer across OpenWiFi access points(OWF), OpenLAN switches(OLS), and OpenLAN gateways(OLG).
-* **Subscriber operations** — subscriber onboarding, device assignment, service lifecycle, and self-service workflows
-* **Multi-tenant operations** — operators, tenants, locations, venues, hierarchies, and role-based workflows
-* **Topology and analytics** — network topology, telemetry, operational analytics, and troubleshooting visibility
-* **Open APIs** — API-driven integrations with OSS/BSS, billing, captive portals, CRM, support systems, and provider-specific workflows
-* **Self-hosted deployment** — deploy and operate Mango Cloud using your own infrastructure and Docker Compose
-  
-## Who Is Mango Cloud For?
-
-Mango Cloud is designed for:
-
-- ISPs building residential and MDU Wi-Fi services
-- MSPs delivering managed enterprise Wi-Fi
-- OEMs and system integrators building OpenLAN/OpenWiFi solutions
-- Connectivity providers that want an open alternative to closed cloud-managed networking platforms
-
-
-## Managed Connectivity Use Cases
-
-Mango Cloud can be used as the cloud operations layer for:
-
-* Residential Wi-Fi
-* MDU Wi-Fi
-* Hospitality Wi-Fi
-* Public Wi-Fi and hotspots
-* MSP-managed enterprise Wi-Fi
-* Edge IoT connectivity deployments
-## Mango Cloud Architecture
+[Mango Cloud](https://www.mangowifi.cloud/), developed by [Router Architects](https://www.routerarchitects.com/), provides self-hosted device provisioning, monitoring, firmware management, subscriber operations, network topology and analytics for managed OpenLAN/OpenWiFi networks.
 
 ![Mango Cloud component architecture](./mango-cloud-components.drawio.png)
 
-The Mango Cloud deployment combines OpenWiFi cloud services with Router Architects-developed platform components and operational workflows.
-
-The current Docker Compose stack includes:
-
-| Component          | Role                                                              |
-| ------------------ | ----------------------------------------------------------------- |
-| `owgw`             | uCentral gateway and access-point communication                   |
-| `owgw-ui`          | Wi-Fi controller user interface                                   |
-| `owprov`           | Provisioning, inventory, subscriber, entity, and venue management |
-| `owprov-ui`        | Provisioning and operations user interface                        |
-| `owsec`            | Security and authentication services                              |
-| `owfms`            | Firmware lifecycle management                                     |
-| `owanalytics`      | Wi-Fi and network analytics                                       |
-| `owsub`            | Subscriber self-service workflows                                 |
-| `network-topology` | Network topology and connectivity visibility                      |
-| `kafka`            | Inter-service messaging                                           |
-| `postgresql`       | Persistent platform data                                          |
-
-## Open-Source Components
-
-Mango Cloud is built from public component repositories maintained under the Router Architects GitHub organization.
-
-* [uCentral Gateway — OWGW](https://github.com/routerarchitects/ra-wlan-cloud-ucentralgw)
-* [Wi-Fi Controller UI — OWGW UI](https://github.com/routerarchitects/ra-wlan-cloud-ucentralgw-ui)
-* [Provisioning Service — OWPROV](https://github.com/routerarchitects/ra-wlan-cloud-owprov)
-* [Provisioning UI — OWPROV UI](https://github.com/routerarchitects/ra-wlan-cloud-owprov-ui)
-* [Analytics Service](https://github.com/routerarchitects/ra-wlan-cloud-analytics)
-* [Security Service — OWSEC](https://github.com/routerarchitects/ra-wlan-cloud-ucentralsec)
-* [Firmware Management Service — OWFMS](https://github.com/routerarchitects/ra-wlan-cloud-ucentralfms)
-* [Subscriber Portal](https://github.com/routerarchitects/ra-wlan-cloud-userportal)
-* [Network Topology Service](https://github.com/routerarchitects/ra-openlan-nw-topology)
-
-Each component can be cloned and built independently, or the complete platform can be deployed using this repository.
+| Component | Role |
+| --- | --- |
+| [OWGW](https://github.com/routerarchitects/ra-wlan-cloud-ucentralgw) | Gateway and device communication |
+| [OWGW UI](https://github.com/routerarchitects/ra-wlan-cloud-ucentralgw-ui) | Controller UI |
+| [OWPROV](https://github.com/routerarchitects/ra-wlan-cloud-owprov) | Provisioning and inventory |
+| [OWPROV UI](https://github.com/routerarchitects/ra-wlan-cloud-owprov-ui) | Provisioning UI |
+| [OWSEC](https://github.com/routerarchitects/ra-wlan-cloud-ucentralsec) | Security and authentication |
+| [OWFMS](https://github.com/routerarchitects/ra-wlan-cloud-ucentralfms) | Firmware management |
+| [OWAnalytics](https://github.com/routerarchitects/ra-wlan-cloud-analytics) | Monitoring and analytics |
+| [OWSUB](https://github.com/routerarchitects/ra-wlan-cloud-userportal) | Subscriber operations |
+| [Network Topology](https://github.com/routerarchitects/ra-openlan-nw-topology) | Connectivity and topology |
+| Kafka | Inter-service messaging |
+| PostgreSQL | Persistent data |
 
 ## Deployment
 
-This repository provides the Docker Compose configuration required to deploy the Mango Cloud stack.
+- **Fresh installation:** follow this README for local or remote setup.
+- **Existing installation:** follow the [v1.0.1 upgrade guide](release-notes/v1.0.1.md#upgrade-an-existing-deployment) to retain data and configuration.
+- [Release notes and component versions](release-notes/v1.0.1.md)
 
-It includes support for:
+## Prerequisites
 
-* Local development deployments
-* Remote/cloud deployments
-* Self-signed certificates for development
-* Public certificates using Let's Encrypt
-* Custom certificates
-* Building and using your own Mango Cloud component images
+Use Ubuntu 22.04 or later, Bash, a sudo-enabled deployment account and Docker Compose V2 (remote: at least 8 GB RAM). Choose one Docker package source. For Ubuntu packages (enable Universe and updates if needed):
 
-For production deployments, review all certificate, credential, networking, and infrastructure settings before exposing the platform publicly.
-
-## Learn More
-
-* **Mango Cloud:** https://www.mangowifi.cloud/
-* **Router Architects:** https://www.routerarchitects.com/
-* **GitHub Organization:** https://github.com/routerarchitects
-
----
-## Local Setup
-
-### Clone repo
-```
-mkdir openwifi-sdk
-cd openwifi-sdk
-git clone https://github.com/routerarchitects/mango-cloud-deployment.git
-cd mango-cloud-deployment/docker-compose/
-git checkout release/v1.0.0
+```bash
+sudo apt update &&
+  sudo apt install -y git openssl docker.io docker-compose-v2 &&
+  sudo systemctl enable --now docker
 ```
 
-### Install Docker and Docker Compose
-```
-sudo apt install docker.io docker-compose -y
-sudo usermod -aG docker $USER
-newgrp docker
-sudo chown -R $USER:$USER .
+For Docker CE, follow the [Docker installation guide](https://docs.docker.com/engine/install/ubuntu/) and install `docker-compose-plugin`, Git and OpenSSL instead. Do not mix package sources.
+
+Allow the trusted deployment account to access Docker (root-level access), then log out and back in.
+
+```bash
+sudo usermod -aG docker "$(id -un)"
 ```
 
-### Set up image configuration in owfms.env
-These settings are used by owgw-ui and owprov-ui to display the device group and device type, and they are also required for firmware upgrades.
-
-Update the firmware bucket settings in owfms.env. This bucket should contain all firmware images and the metadata file required for device upgrades. After completing the setup, verify that the device type and device group are displayed correctly in both owgw-ui and owprov-ui.
+```bash
+docker info >/dev/null && docker compose version
 ```
+
+Use `docker compose`, not the legacy `docker-compose`. If you get an unknown command or `unknown shorthand flag: 'q'`, install the Compose V2 plugin for your Docker package source.
+
+## Clone the release
+
+```bash
+mkdir -p "$HOME/openwifi-sdk"
+cd "$HOME/openwifi-sdk"
+git clone --branch release-mango/v1.0.1 https://github.com/routerarchitects/mango-cloud-deployment.git
+cd mango-cloud-deployment/docker-compose
+```
+
+Run remaining commands from this directory. Stop on errors. Keep credentials and private keys out of Git. Use the same Compose project name throughout (export `COMPOSE_PROJECT_NAME` if using a custom name).
+
+## Common configuration
+
+**Firmware storage:** uncomment and configure the firmware bucket in `owfms.env`.
+
+```dotenv
 S3_BUCKETNAME=<firmware-bucket-name>
 S3_REGION=<aws-region>
 S3_SECRET=<s3-secret-key>
 S3_KEY=<s3-access-key>
 S3_BUCKET_URI=s3.<aws-region>.amazonaws.com/<firmware-bucket-name>
-FIRMWAREDB_MAXAGE=365  # Firmware image expiry time in days. Default value is 90.
+FIRMWAREDB_MAXAGE=365
 ```
 
-### Set up email verification in owsec.env
+**Subscriber verification email (optional):** uncomment and configure `owsec.env` if email verification is required.
 
-
-The Security service (owsec) uses an email account to send subscriber verification emails. To enable this feature, configure the email settings in owsec.env.
-
-If you are using Gmail, create an App Password for the email account that will be used to send verification emails. You can generate it from:
-
-[Google App Passwords](https://myaccount.google.com/apppasswords)
-
-After generating the App Password, update the following values in owsec.env:
-
-```
+```dotenv
 MAILER_ENABLED=true
 MAILER_HOSTNAME=smtp.gmail.com
-MAILER_USERNAME=<Email used to create the app-password>
+MAILER_USERNAME=sender@example.com
 MAILER_PASSWORD=<app-password>
-MAILER_SENDER=Sender Name <sender email>
+MAILER_SENDER=Mango Cloud <sender@example.com>
 MAILER_PORT=587
 MAILER_TEMPLATES=$OWSEC_ROOT/templates
 ```
-### Update certificates
-Certificates are required for secure communication between devices and the controller (owgw). A common CA/Issuer must be used to generate both the controller (server) certificates and the device certificates.
 
-Use the guide available in [mango_cloud_cert_generation](https://github.com/routerarchitects/mango_cloud_cert_generation)
- to generate and transfer the required certificates.
+**Device certificates:** follow the [certificate generation guide](https://github.com/routerarchitects/mango_cloud_cert_generation) and place these files in `certs/`:
 
-After generating the certificates, update the following files in the certs/ directory with the newly generated certificates:
-```
-clientcas.pem
-issuer.pem
-root.pem
-websocket-cert.pem
-websocket-key.pem
-```
+- `clientcas.pem`, `issuer.pem`, `root.pem`
+- `websocket-cert.pem`, `websocket-key.pem`
 
-### Start OpenWiFi Docker Stack (Local)
-```
-docker-compose down --remove-orphans
-docker-compose up -d
+Keep the internal REST certificates. Review database and service credentials before allowing external access. Choose local or remote setup below.
+
+## Local setup
+
+On the browser's machine, edit `/etc/hosts` (e.g. `sudo nano /etc/hosts`) and add or update the entry below (replace loopback with the Docker host IP if different).
+
+```text
+127.0.0.1 openwifi.wlan.local
 ```
 
-### Add local hostname mapping
-The local UI URLs use `openwifi.wlan.local`, so add it to `/etc/hosts` on your machine:
-```
-echo "127.0.0.1 openwifi.wlan.local" | sudo tee -a /etc/hosts
+```bash
+getent hosts openwifi.wlan.local
 ```
 
-### Access Web UI 
-```
-Controller:
-URL: https://openwifi.wlan.local
+Trust the local CA and continue to [start and verify](#start-and-verify).
 
-Provisioning:
-URL: https://openwifi.wlan.local:8443
+## Remote setup
 
-Credentials:
-Username: tip@ucentral.com
-Password: openwifi
-```
+Point your public DNS hostname at the server (including IPv6 if configured). Replace the examples below.
 
----
-## Remote Setup
-- Create an EC2 Instance
-- Choose an instance with at least 8 GB RAM
-- Use Ubuntu 22.04.3 LTS or later
-- Before starting the remote setup, first complete the local setup steps: clone the repository, install Docker, and configure owfms.env and owsec.env.
-
-### Update security group
-In the Security Group, allow these inbound ports:
-
-```
-TCP: 22, 80, 443, 5000, 5912, 5913, 8443, 15002, 16001, 16002, 16003, 16004, 16005, 16006, 16007, 16009
+```bash
+PUBLIC_HOSTNAME=cloud.example.com
+EMAIL=admin@example.com
+getent ahosts "$PUBLIC_HOSTNAME"
+sudo apt install -y certbot python3
 ```
 
+Configure the firewall and cloud security group. Restrict published Docker ports to the required sources.
 
-### Initial Setup
-SSH into your instance:
-```
-ssh -i <your-key.pem> ubuntu@<EC2-PUBLIC-IP>
-```
+| Purpose | Ports | Sources |
+| --- | --- | --- |
+| SSH | TCP 22 | Administrators |
+| Certbot standalone HTTP validation | TCP 80 | Public during issuance and renewal. Keep the port free for Certbot. |
+| Controller and provisioning UIs | TCP 443, 8443 | Authorized users |
+| Device connections | TCP 15002 | Managed devices |
+| Service APIs and uploads | TCP 16001–16007, 16009 | Required clients and devices only |
+| Optional remote terminal | TCP 5912, 5913 | Authorized operators and devices |
+| Optional RADIUS | UDP 1812, 1813, 3799 | Trusted RADIUS peers only |
 
+### Configure the public hostname
 
-Update packages and install tools:
-```
-sudo apt update
-sudo apt install net-tools certbot -y
-```
+Back up configuration before editing. For a fresh installation, run:
 
-Choose the public domain name that will be used to access Mango Cloud. Enter only the hostname, without `https://`.
-Run:
-```
-PUBLIC_HOSTNAME=<your-public-domain eg. mangocloud.com>  
-echo "$PUBLIC_HOSTNAME"
-```
-
-Run
-```
-bash ./update_openwifi_public_certs.sh
+```bash
+bash update_openwifi_public_certs.sh &&
+  sed -i "s|openwifi\.wlan\.local|$PUBLIC_HOSTNAME|g" ./*.env
 ```
 
-Update Hostname References:
+In `docker-compose.yml`, replace the existing REST certificate and key mounts of **both** `owgw-ui` and `owprov-ui`:
 
-Replace all instances of openwifi.wlan.local with your domain:
-```
-sudo find . -type f -name "*.env" -exec sed -i.bak "s|openwifi\.wlan\.local|$PUBLIC_HOSTNAME|g" {} +
-```
-
-Run certbot command:
-```
-sudo certbot certonly --standalone \
-  --key-type rsa \
-  --cert-name $PUBLIC_HOSTNAME \
-  -d $PUBLIC_HOSTNAME \
-  -m your-email@example.com \
-  --agree-tos --non-interactive --force-renewal
-```
-Certs will be created in:
-```
-/etc/letsencrypt/live/<PUBLIC_HOSTNAME>/
-```
-If the Let’s Encrypt certificate is generated successfully, run the following commands:
-
-```
-cd /home/ubuntu/openwifi-sdk/mango-cloud-deployment/docker-compose
-
-sudo cp /etc/letsencrypt/live/$PUBLIC_HOSTNAME/privkey.pem   certs/restapi-public-key.pem
-
-sudo cp /etc/letsencrypt/live/$PUBLIC_HOSTNAME/fullchain.pem certs/restapi-public-cert.pem
-
-sudo cp /etc/letsencrypt/live/$PUBLIC_HOSTNAME/chain.pem     certs/restapi-public-ca.pem
-
-sudo chown ubuntu:ubuntu certs/restapi-public-*.pem
-sudo chmod 664 certs/restapi-public-*.pem
-ls -l certs/
+```yaml
+      - "./certs/restapi-public-cert.pem:/etc/nginx/restapi-cert.pem:ro"
+      - "./certs/restapi-public-key.pem:/etc/nginx/restapi-key.pem:ro"
 ```
 
-### Update docker-compose.yml for Remote Setup
-For remote setup, after generating the public certificates, update the certificate mount paths in docker-compose.yml for both owgw-ui and owprov-ui.
+### Obtain and deploy the public certificate
 
-Replace:
-```
-- "./certs/restapi-cert.pem:/etc/nginx/restapi-cert.pem"
-- "./certs/restapi-key.pem:/etc/nginx/restapi-key.pem"
-```
-with:
-```
-- "./certs/restapi-public-cert.pem:/etc/nginx/restapi-cert.pem"
-- "./certs/restapi-public-key.pem:/etc/nginx/restapi-key.pem"
-```
-### Start OpenWiFi Docker Stack
-```
-docker-compose down --remove-orphans
-docker-compose up -d
+If the certificate already exists, reuse it; otherwise issue one:
+
+```bash
+sudo certbot certonly --standalone --key-type rsa \
+  --cert-name "$PUBLIC_HOSTNAME" -d "$PUBLIC_HOSTNAME" \
+  -m "$EMAIL" --agree-tos --non-interactive
 ```
 
-### Access Web UI 
-```
-Controller:
-URL: https://<PUBLIC_HOSTNAME>
+Check `sudo certbot certificates`. Use the matching certificate name for `PUBLIC_HOSTNAME`.
 
-Provisioning:
-URL: https://<PUBLIC_HOSTNAME>:8443
+Install the renewal hook and its four-line configuration as the deployment account. This supports one deployment per host. Use the existing project name, live Compose directory and a Compose V2 plugin supporting dry-run.
 
-Credentials:
-Username: tip@ucentral.com
-Password: openwifi
-```
-
-
-### Automated Let’s Encrypt Certificate Renewal
-#### Create the Deploy Hook Script
-
-Note: <PUBLIC_HOSTNAME> in the script below is a placeholder and must be replaced with your actual hostname.
-
-Create the file:
-```
-sudo tee /usr/local/bin/openwifi-sdk-renew-certs-hook.sh > /dev/null << 'EOF'
-#!/bin/bash
-
-LOG_FILE="/var/log/letsencrypt-renewal.log"
-CERT_DIR="/home/ubuntu/openwifi-sdk/mango-cloud-deployment/docker-compose/certs"
-LE_DIR="/etc/letsencrypt/live/<PUBLIC_HOSTNAME>"
-
-echo "[openwifi-cert-renewal] Certificate renewed at $(date)" > "$LOG_FILE"
-
-cp "$LE_DIR/fullchain.pem" "$CERT_DIR/restapi-public-cert.pem"
-cp "$LE_DIR/privkey.pem"   "$CERT_DIR/restapi-public-key.pem"
-cp "$LE_DIR/chain.pem"     "$CERT_DIR/restapi-public-ca.pem"
-
-chown ubuntu:ubuntu -R "$CERT_DIR"/restapi-public*.pem
-chmod 664 "$CERT_DIR"/restapi-public*.pem
-
-cd /home/ubuntu/openwifi-sdk/mango-cloud-deployment/docker-compose || exit
-
-/usr/bin/docker-compose down
-/usr/bin/docker-compose up -d
-
-echo "[openwifi-cert-renewal] Docker Compose restarted at $(date)" >> "$LOG_FILE"
-EOF
+```bash
+test -f docker-compose.yml && test -d certs && test -n "$PUBLIC_HOSTNAME" &&
+  project_name=$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])') &&
+  [[ $project_name =~ ^[a-z0-9][a-z0-9_-]*$ ]] &&
+  sudo install -d -m 0755 /etc/mango-cloud /etc/letsencrypt/renewal-hooks/deploy &&
+  printf '%s\n' "$(id -un)" "$(pwd -P)" "$PUBLIC_HOSTNAME" "$project_name" |
+    sudo install -m 0600 /dev/stdin /etc/mango-cloud/deployment.conf &&
+  sudo install -m 0755 mango-cert-deploy.sh /etc/letsencrypt/renewal-hooks/deploy/mango-cloud &&
+  sudo env RENEWED_LINEAGE="/etc/letsencrypt/live/$PUBLIC_HOSTNAME" \
+    /etc/letsencrypt/renewal-hooks/deploy/mango-cloud
 ```
 
-Make it executable:
-```
-sudo chmod +x /usr/local/bin/openwifi-sdk-renew-certs-hook.sh
+For fresh installation, leave services stopped until this succeeds. Reinstall both the hook and its configuration when updating the script or changing the deployment details. The hook installs the key with mode 0600; verify container access. If a non-root service requires access, configure a dedicated group and mode 0640 in the hook before use. Never make the key world-readable.
+
+### Automatic renewal
+
+Check the existing scheduler. For apt-based Certbot, enable its timer if needed. Do not add another scheduler.
+
+```bash
+systemctl list-timers --all | grep certbot
+sudo systemctl enable --now certbot.timer
 ```
 
-#### Create the Renewal Wrapper Script
+Certbot renews certificates before expiry using its normal renewal policy. After successful renewal, the hook validates the certificate, key and chain, then recreates only the running REST services and UIs, checking their TLS endpoints. Expect a brief interruption; stopped services, PostgreSQL, Kafka and Network Topology are unchanged.
 
-This script checks whether the current certificate will expire within the next 48 hours. If yes, it forces renewal and then runs the deploy hook.
-```
-sudo tee /usr/local/bin/openwifi-sdk-renew-certs.sh > /dev/null << 'EOF'
-#!/bin/bash
-set -euo pipefail
+## Start and verify
 
-CERT_FILE="/etc/letsencrypt/live/<PUBLIC_HOSTNAME>/cert.pem"
-HOOK_SCRIPT="/usr/local/bin/openwifi-sdk-renew-certs-hook.sh"
-LOG_FILE="/var/log/letsencrypt-renewal.log"
+If GHCR requires authentication, log in with your GitHub username and a [classic PAT](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) with `read:packages` (SSO-authorized if required). Paste the token at the password prompt.
 
-if ! openssl x509 -checkend 172800 -noout -in "$CERT_FILE"; then
-  echo "[openwifi-cert-renewal] Certificate expires in less than 48 hours. Renewing at $(date)" >> "$LOG_FILE"
-  certbot renew --cert-name <PUBLIC_HOSTNAME> --force-renewal --quiet
-  "$HOOK_SCRIPT"
-else
-  echo "[openwifi-cert-renewal] Certificate is still valid for more than 48 hours. No renewal needed at $(date)" >> "$LOG_FILE"
-fi
-EOF
-```
-Make it executable:
-```
-sudo chmod +x /usr/local/bin/openwifi-sdk-renew-certs.sh
-```
-#### Set up Cron Job for Automatic Renewal Checks
-
-Edit the root crontab:
-```
-sudo crontab -e
+```bash
+read -rp "GitHub username: " github_user
+docker login ghcr.io -u "$github_user"
 ```
 
-Add this entry:
-```
-17 */12 * * * /usr/local/bin/openwifi-sdk-renew-certs.sh
-```
-This checks the certificate every 12 hours and renews it only when less than 48 hours remain before expiry.
+Keep external writers and users disconnected until database checks pass.
 
-Check the crontab:
+```bash
+docker compose config -q &&
+  docker compose pull &&
+  docker compose up -d &&
+  docker compose ps -a &&
+  docker compose logs --tail=50
 ```
-sudo crontab -l
-```
-#### Test the Renewal Logic
 
-To test whether the script runs correctly:
+If a pull reports `denied: denied`, check GHCR login, package access and image tags, then retry the block. For live logs, use `docker compose logs -f`.
+
+### Required PostgreSQL checks for fresh installations
+
+Wait for OWAnalytics to create the boards table. Then install the required venue rules with all board writers paused:
+
+```bash
+docker compose exec -T postgresql sh -ec 'psql -X -v ON_ERROR_STOP=1 -U "$OWANALYTICS_DB_USER" -d "$OWANALYTICS_DB" -c "SELECT 1 FROM public.boards LIMIT 0"' &&
+  docker compose stop owanalytics &&
+  bash ensure-board-rules.sh &&
+  docker compose start owanalytics &&
+  docker compose ps -a
 ```
-sudo bash /usr/local/bin/openwifi-sdk-renew-certs.sh
+
+If the table is missing, wait for initialization or check OWAnalytics logs. If migration fails, keep writers stopped and follow [board migration recovery](release-notes/v1.0.1.md#board-migration). No existing board rows are changed by the migration.
+
+### Test certificate deployment after startup (remote only)
+
+With the stack running and no configuration changes pending, test Certbot and the hook during a maintenance window:
+
+```bash
+sudo certbot renew --cert-name "$PUBLIC_HOSTNAME" --dry-run --run-deploy-hooks &&
+  bash verify-public-tls.sh "$PUBLIC_HOSTNAME"
 ```
-To verify the current certificate expiry date:
-```
-sudo openssl x509 -enddate -noout -in /etc/letsencrypt/live/<PUBLIC_HOSTNAME>/cert.pem
+
+Check the hook output for errors and the expected recreated services. `Recreated: none` tests file installation only. The dry run uses the active certificate; repeat TLS checks after real renewal. The verification script assumes the standard ports and all endpoints running.
+
+### Check the deployment
+
+PostgreSQL must be healthy, `init-kafka` must exit successfully, and application services must stay running.
+
+| Interface | Local | Remote example |
+| --- | --- | --- |
+| Controller | https://openwifi.wlan.local | https://cloud.example.com |
+| Provisioning | https://openwifi.wlan.local:8443 | https://cloud.example.com:8443 |
+
+Default login: `tip@ucentral.com` / `openwifi`. Change the password immediately. Verify both UIs, authenticated APIs, firmware/device types, AP connectivity (if available), monitoring and board operations before allowing users.
+
+## Service management and troubleshooting
+
+Acquire the [maintenance lock](release-notes/v1.0.1.md#maintenance-lock) before changing live configuration, pulling images or rolling back on a remote deployment. Release it after changes are verified. Use one container per service.
+
+| Task | Command or action |
+| --- | --- |
+| Service logs | `docker compose logs --tail=100 owgw` (replace service as needed) |
+| Apply configuration | `docker compose config -q && docker compose up -d` |
+| Stop services | `docker compose stop` |
+| UI unavailable | Check DNS, firewall, certificate mounts and OWSEC URL in UI env files |
+| Renewal logs | `sudo journalctl -u certbot.service` or `/var/log/letsencrypt/letsencrypt.log` |
+
+### Retry a blocked certificate deployment
+
+The hook refuses renewal deployment if maintenance is running or Compose configuration/image changes are pending. It restores the previous files and services on handled failures. If recovery fails or is interrupted, acquire the maintenance lock after the hook exits, stop the affected services, preserve and inspect the protected backup in `certs/.renew.*/old`, restore the three certificate files together and recover only previously running services. Check TLS before restoring access.
+
+If Certbot has renewed but deployment was blocked, correct the problem (finish or roll back pending deployment changes), release the lock, then retry the existing lineage without forcing another issuance.
+
+```bash
+sudo env RENEWED_LINEAGE="/etc/letsencrypt/live/${PUBLIC_HOSTNAME:?}" \
+  /etc/letsencrypt/renewal-hooks/deploy/mango-cloud &&
+  bash verify-public-tls.sh "$PUBLIC_HOSTNAME"
 ```
