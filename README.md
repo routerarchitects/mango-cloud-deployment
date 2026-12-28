@@ -326,7 +326,7 @@ For a fresh installation using the default account, sign in with `tip@ucentral.c
 
 ### Required PostgreSQL checks for fresh installations
 
-Keep client access blocked until verification completes. OWAnalytics creates the boards table on startup. Wait for that table before stopping the writer. Run these commands from the Compose directory using the bundled PostgreSQL service. Pause any other board writers.
+Keep client access blocked until verification completes. OWAnalytics creates the boards table on startup. Wait for that table before stopping the writer. Run these commands from the Compose directory using the bundled PostgreSQL service. Pause any other board writers. Use the same Compose project name used at startup. If you used `-p`, export that name as `COMPOSE_PROJECT_NAME` for all commands including the helper. The helper checks the running PostgreSQL container's Compose working directory before applying SQL.
 
 ```bash
 docker compose exec -T postgresql sh -ec 'psql -X -v ON_ERROR_STOP=1 -U "$OWANALYTICS_DB_USER" -d "$OWANALYTICS_DB" -c "SELECT 1 FROM public.boards LIMIT 0"' &&
