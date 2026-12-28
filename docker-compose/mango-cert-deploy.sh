@@ -4,10 +4,12 @@ set -euo pipefail
 umask 077
 export LC_ALL=C
 mapfile -t settings < /etc/mango-cloud/deployment.conf
-[[ ${#settings[@]} == 3 ]] || { echo "Invalid deployment.conf" >&2; exit 1; }
+[[ ${#settings[@]} == 4 ]] || { echo "Invalid deployment.conf. Reinstall the hook and configuration from the README." >&2; exit 1; }
 owner=${settings[0]}
 project=${settings[1]}
 domain=${settings[2]}
+compose_project=${settings[3]}
+[[ $compose_project =~ ^[a-z0-9][a-z0-9_-]*$ ]] || exit 1
 [[ $project == /* && -n $owner && $domain =~ ^[a-zA-Z0-9.-]+$ ]] || exit 1
 lineage="/etc/letsencrypt/live/$domain"
 [[ ${RENEWED_LINEAGE:?Missing certificate lineage} == "$lineage" ]] || exit 0
@@ -18,14 +20,29 @@ tar -chf - -C "$lineage" fullchain.pem chain.pem privkey.pem |
     umask 077
     cd -- "$1"
     [[ -f docker-compose.yml && -d certs ]] || exit 1
+    export COMPOSE_PROJECT_NAME=$3
     exec 9<certs
-    flock -n 9 || { echo "Another certificate deployment is running" >&2; exit 1; }
+    flock -n 9 || { echo "Maintenance or renewal in progress. Retry the renewed lineage after releasing the lock." >&2; exit 1; }
     stage=$(mktemp -d certs/.renew.XXXXXXXX)
     trap "rm -rf -- \"\$stage\"" EXIT
     tar -xf - -C "$stage" --no-same-owner
+    # Trust only the host CA store. Extract intermediates from the exact
+    # bundle that services will present, never supplement it from chain.pem.
+    openssl x509 -in "$stage/fullchain.pem" -out "$stage/leaf.pem"
+    sed "1,/-----END CERTIFICATE-----/d" "$stage/fullchain.pem" > "$stage/intermediates.pem"
+    chain_args=()
+    if grep -q -- "-----BEGIN CERTIFICATE-----" "$stage/intermediates.pem"; then
+        chain_args=(-untrusted "$stage/intermediates.pem")
+    fi
+    openssl verify -purpose sslserver -verify_hostname "$2" "${chain_args[@]}" "$stage/leaf.pem"
     openssl x509 -in "$stage/fullchain.pem" -noout -checkend 0
     openssl x509 -in "$stage/fullchain.pem" -checkhost "$2" -noout | grep -F "does match certificate"
     openssl x509 -in "$stage/chain.pem" -noout
+    # Certbot writes fullchain.pem as the leaf followed by chain.pem.
+    cmp -s "$stage/intermediates.pem" "$stage/chain.pem" || {
+        echo "Certificate chain differs from the fullchain intermediates." >&2
+        exit 1
+    }
     openssl x509 -in "$stage/fullchain.pem" -pubkey -noout > "$stage/pub"
     openssl pkey -in "$stage/privkey.pem" -pubout | cmp - "$stage/pub"
 
@@ -35,6 +52,45 @@ tar -chf - -C "$lineage" fullchain.pem chain.pem privkey.pem |
     for service in owsec owgw owfms owprov owanalytics owsub owgw-ui owprov-ui; do
       if grep -Fxq "$service" <<< "$running"; then targets+=("$service"); fi
     done
+    # Use the same Compose reconciliation logic as "up", including env_file
+    # values. Fail closed on unsupported or unrecognized dry-run output.
+    check_deployment() {
+        local plan service id name workdir ref configured active resolved
+        plan=$(docker compose --dry-run --progress plain up -d --no-deps --no-build --pull never "${targets[@]}" 2>&1) || return 1
+        if grep -Eiq "(^|[[:space:]])(recreate|create|start|stop|remove|restart|kill|pull|build)[a-z]*([[:space:]]|$)" <<< "$plan"; then
+            echo "Compose would change the running deployment." >&2
+            return 1
+        fi
+        for service in "${targets[@]}"; do
+            id=$(docker compose ps -q "$service") || return 1
+            [[ -n $id && $id != *[[:space:]]* ]] || return 1
+            workdir=$(docker inspect -f "{{ index .Config.Labels \"com.docker.compose.project.working_dir\" }}" "$id") || return 1
+            [[ $workdir == /* && $workdir -ef . ]] || return 1
+            name=$(docker inspect -f "{{.Name}}" "$id") || return 1
+            [[ -n $name ]] || return 1
+            grep -Fq " Container ${name#/} Running " <<< " $(tr -s "[:space:]" " " <<< "$plan") " || {
+                echo "Cannot confirm unchanged configuration for $service." >&2
+                return 1
+            }
+            ref=$(docker inspect -f "{{.Config.Image}}" "$id") || return 1
+            configured=$(docker compose config --format json | python3 -c \
+                "import json,sys; print(json.load(sys.stdin)[\"services\"][sys.argv[1]][\"image\"])" "$service") || return 1
+            [[ $ref == "$configured" ]] || {
+                echo "Pending image change for $service." >&2
+                return 1
+            }
+            active=$(docker inspect -f "{{.Image}}" "$id") || return 1
+            resolved=$(docker image inspect -f "{{.Id}}" "$configured") || return 1
+            [[ -n $active && $active == "$resolved" ]] || {
+                echo "Local image differs from running image for $service." >&2
+                return 1
+            }
+        done
+    }
+    if (( ${#targets[@]} )) && ! check_deployment; then
+        echo "Renewal blocked. Reconcile configuration and images, then retry the renewed lineage." >&2
+        exit 1
+    fi
     chmod 600 "$stage/privkey.pem"
     chmod 644 "$stage/fullchain.pem" "$stage/chain.pem"
 
@@ -46,7 +102,7 @@ tar -chf - -C "$lineage" fullchain.pem chain.pem privkey.pem |
         local port peer
         for port in ${ports[$1]}; do
             peer=$(timeout 4 openssl s_client -connect "127.0.0.1:$port" -servername "$domain" \
-                </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null) || return 1
+                -verify_hostname "$domain" -verify_return_error </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null) || return 1
             [[ $peer == "$expected" ]] || return 1
         done
     }
@@ -54,7 +110,7 @@ tar -chf - -C "$lineage" fullchain.pem chain.pem privkey.pem |
     recreate() {
         local service expected deadline
         expected=$(openssl x509 -in certs/restapi-public-cert.pem -noout -fingerprint -sha256) || return 1
-        docker compose up -d --no-deps --force-recreate --pull never "${targets[@]}" || return 1
+        docker compose up -d --no-deps --no-build --force-recreate --pull never "${targets[@]}" || return 1
         deadline=$((SECONDS + 120))
         for service in "${targets[@]}"; do
             until check_tls "$service"; do
@@ -119,4 +175,4 @@ tar -chf - -C "$lineage" fullchain.pem chain.pem privkey.pem |
         recreate
     fi
     echo "Installed certificate for $2. Recreated: ${targets[*]:-none}"
-  ' mango-cert-deploy "$project" "$domain"
+  ' mango-cert-deploy "$project" "$domain" "$compose_project"

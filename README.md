@@ -223,7 +223,7 @@ Point the public hostname's A record to the server. If an AAAA record exists, en
 PUBLIC_HOSTNAME=cloud.example.com
 EMAIL=admin@example.com
 getent ahosts "$PUBLIC_HOSTNAME"
-sudo apt install -y certbot
+sudo apt install -y certbot python3
 ```
 
 Review the host firewall and cloud security group. Allow only traffic needed for your deployment. Published Docker ports may also be reachable directly.
@@ -264,23 +264,25 @@ sudo certbot certonly --standalone --key-type rsa \
   -m "$EMAIL" --agree-tos --non-interactive
 ```
 
-Check `sudo certbot certificates`. The certificate name must match the hostname used below. The example supports one deployment per host. Run the installation as the regular deployment account. It saves the username, absolute directory and hostname in a root-owned file, so renewal does not depend on root's home directory. Reinstall after moving the checkout or changing accounts or domains.
+Check `sudo certbot certificates`. The certificate name must match the hostname used below. The example supports one deployment per host. Run the installation as the regular deployment account. It saves the username, absolute directory, hostname and Compose project name in a root-owned file, so renewal does not depend on root's home directory. Reinstall **both** the hook and its configuration when upgrading from a three-line configuration or changing the account, directory, project or domain. Export the original `COMPOSE_PROJECT_NAME` first if you used `-p`. Use the same project and environment files for interactive and unattended commands. This procedure requires Python 3 and a Compose V2 plugin supporting `--dry-run --progress plain`.
 
 ```bash
 test -f docker-compose.yml && test -d certs && test -n "$PUBLIC_HOSTNAME" &&
+  project_name=$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])') &&
+  [[ $project_name =~ ^[a-z0-9][a-z0-9_-]*$ ]] &&
   sudo install -d -m 0755 /etc/mango-cloud /etc/letsencrypt/renewal-hooks/deploy &&
-  printf '%s\n' "$(id -un)" "$(pwd -P)" "$PUBLIC_HOSTNAME" |
+  printf '%s\n' "$(id -un)" "$(pwd -P)" "$PUBLIC_HOSTNAME" "$project_name" |
     sudo install -m 0600 /dev/stdin /etc/mango-cloud/deployment.conf &&
   sudo install -m 0755 mango-cert-deploy.sh /etc/letsencrypt/renewal-hooks/deploy/mango-cloud &&
   sudo env RENEWED_LINEAGE="/etc/letsencrypt/live/$PUBLIC_HOSTNAME" \
     /etc/letsencrypt/renewal-hooks/deploy/mango-cloud
 ```
 
-The hook checks the certificate and key before installing the public files in `certs/`. It sets the private key to mode 0600. Confirm that the container processes can read it. For a non-root service with a different UID, arrange a dedicated group and mode 0640 in the hook before use. Never make the key world-readable.
+The hook verifies the hostname, server purpose, host trust chain using the intermediates in `fullchain.pem`, and matching private key before installing files in `certs/`. It sets the private key to mode 0600. Confirm that the container processes can read it. For a non-root service with a different UID, arrange a dedicated group and mode 0640 in the hook before use. Never make the key world-readable.
 
 For initial installation, leave the target services stopped until the files are installed. After startup verify the TLS endpoints below. For renewal the hook locks the certificate directory and keeps a protected backup during replacement. It restores the previous files on handled failures and retries recreation of the original running services if necessary. Individual renames are atomic, but a power loss can interrupt the set. After an interruption inspect `certs/.renew.*/old` before retrying. Keep these private backups out of Git.
 
-The hook checks the served SHA-256 certificate fingerprint on localhost for each recreated service using the published ports (443, 8443, 16001–16006 including the uploader, and 16009). Adjust the port map for custom bindings. Allow two minutes for TLS startup per deployment or recovery attempt. A successful handshake checks access to the matching key. Check application functionality separately. If recovery fails, preserve the logged backup, correct the underlying problem, restore the three files together with services stopped and restart only the previously running services. Reinstall the hook after updating this script.
+The hook verifies trust and hostname and checks the served SHA-256 certificate fingerprint on localhost for each recreated service using the published ports (443, 8443, 16001–16006 including the uploader, and 16009). Adjust the port map for custom bindings. Allow two minutes for TLS startup per deployment or recovery attempt. A successful handshake checks access to the matching key. Check application functionality separately. If recovery fails, preserve the logged backup, correct the underlying problem, restore the three files together with services stopped and restart only the previously running services. Reinstall the hook after updating this script.
 
 ### Automatic renewal
 
@@ -288,6 +290,18 @@ Check the existing Certbot scheduler with `systemctl list-timers --all | grep ce
 
 ```bash
 sudo certbot renew --cert-name "$PUBLIC_HOSTNAME" --dry-run
+```
+
+### Retry a blocked certificate deployment
+
+Before replacing files, the hook checks the running targets against a Compose dry run and compares their local and running image IDs. Unsupported dry-run output, multiple replicas, pending changes or a busy maintenance lock block deployment. Use one container per service. Keep configuration and tags stable during renewal. Acquire the [maintenance lock](release-notes/v1.0.1.md#maintenance-lock) before editing live configuration, pulling replacement images or rolling back. The lock is advisory and all operators must use it.
+
+If Certbot renewed the certificate but deployment failed, the live services may still serve the old certificate. Inspect the hook log, check the expiry and compare `docker compose ps -a` and `docker compose images` with the intended deployment. Revert pending changes or complete the controlled upgrade including migration. After releasing the lock, retry the **existing renewed lineage** promptly and verify the endpoints. Set `PUBLIC_HOSTNAME` to the configured certificate name first.
+
+```bash
+sudo env RENEWED_LINEAGE="/etc/letsencrypt/live/${PUBLIC_HOSTNAME:?}" \
+  /etc/letsencrypt/renewal-hooks/deploy/mango-cloud &&
+  bash verify-public-tls.sh "$PUBLIC_HOSTNAME"
 ```
 
 ## Start and verify
@@ -340,7 +354,7 @@ If the table is missing, inspect OWAnalytics logs and wait for initialization. O
 
 ### Test certificate deployment after startup (remote only)
 
-After successful renewal, Certbot invokes the hook for the matching certificate. It recreates running REST services and UIs, briefly interrupting access. It leaves stopped services, Kafka, PostgreSQL and Network Topology alone. Review pending Compose changes before testing because recreation can apply them. On Certbot versions supporting it, test the hook during a maintenance window with the stack running:
+After successful renewal, Certbot invokes the hook for the matching certificate. It recreates running REST services and UIs, briefly interrupting access. It leaves stopped services, Kafka, PostgreSQL and Network Topology alone. Resolve pending Compose changes before testing. The hook rejects a dry run that would change containers. On Certbot versions supporting it, test the hook during a maintenance window with the stack running:
 
 ```bash
 sudo certbot renew --cert-name "$PUBLIC_HOSTNAME" --dry-run --run-deploy-hooks
