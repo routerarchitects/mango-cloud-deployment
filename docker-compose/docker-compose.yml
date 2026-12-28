@@ -209,8 +209,8 @@ services:
       - "./nt_data:${NT_ROOT}/"
       - "./certs:/app/certs/"
       - "./nt_data/logs:/app/logs"
-    ports:
-      - "16007:8088"
+    #ports:
+      #- "16007:8088"
     restart: unless-stopped
 
   kafka:
