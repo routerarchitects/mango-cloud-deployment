@@ -7,8 +7,8 @@ for attempt in {1..60}; do
     running=$(docker compose ps --services --status running | sort -u)
     if { [[ ${2:-} == --dependencies-only ]] || diff -u "$state" <(echo "$running") >/dev/null; } &&
         docker compose exec -T postgresql pg_isready -U postgres >/dev/null &&
-        timeout 10 docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh \
-            --bootstrap-server localhost:9092 --list >/dev/null; then
+        timeout --foreground -k 5s 10s docker compose exec -T kafka /opt/bitnami/kafka/bin/kafka-topics.sh \
+            --bootstrap-server localhost:9092 --list </dev/null >/dev/null; then
         echo "PostgreSQL and Kafka checks passed. Verify application endpoints next."
         exit 0
     fi
